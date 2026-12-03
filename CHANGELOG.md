@@ -9,6 +9,54 @@ charged, and the instalment itself moves forward, extending the schedule.
 
 ---
 
+## 2.36.0
+
+**Credit appraisal: bank lending limits, papers read automatically, simpler screen.**
+
+### Reads the papers on this computer
+"Choose files" in the appraisal reads PDFs downloaded from net banking or the
+income-tax portal — nothing leaves the computer:
+- **Bank statement:** average balance (5th / 15th / 25th of each month), lowest
+  balance near the EMI date, credits per month (own-account transfers and
+  reversals left out), recurring NACH / ECS EMIs, cheque / ECS returns, salary
+  credits, cash share. Oldest-first or newest-first, most date formats,
+  password-protected statements (asks for the password).
+- **Tamper check:** the running balance is re-added line by line; an edited
+  statement is flagged. Also flags another person's statement, under 6 months,
+  out-of-date statements.
+- **ITR-V:** total income and assessment year (two ITRs → latest and previous).
+- **Salary slips:** net pay, averaged across slips.
+- Scans and photos are recognised and left for typing by hand.
+- Figures are listed for review first; "Fill these figures" applies them.
+  Every paper read is also stored in the borrower's documents.
+
+### Bank lending limits (replace the flat 40 / 50 / 60%)
+Safe / typical / stretch = the cautious end, the typical bank, the liberal end:
+- **FOIR by net monthly income:** up to ₹25,000 → 40/45/50%; ₹25,000–50,000 →
+  45/50/55%; ₹50,000–1 lakh → 50/55/60%; above 1 lakh → 55/60/65%.
+  Business owners 5 points lower.
+- **Unsecured ceiling:** salaried 12 / 20 / 24 × monthly income (SBI uses 24×);
+  business 4 / 4.5 / 5 × monthly income.
+- **LTV by property:** house 60/65/70%, rented house 55/60/65%, shop/office
+  50/55/65%, industrial 40/50/55%, open plot 40/45/50% — verified title only.
+- **Age when the loan ends:** salaried up to 60, business up to 65, against
+  property up to 70; under 21 declined.
+- Kept: business ITR counted at 60–75%, balance must cover the EMI 2× / 1.5× /
+  1×, income never more than reaches the bank, bounce / bureau / overdue cuts.
+These are common industry norms, not RBI rules. The editable limits from
+2.35.0 are gone.
+
+### Simpler screen
+Six boxes up front (income, existing EMIs, average balance, returns, CIBIL,
+property); the rest under "More details". One recommended amount with a
+safe-to-stretch bar and only the most serious warning; the working behind
+"Show working". Two buttons.
+
+pdf.js 3.11.174 (Apache-2.0) is bundled in src/vendor/pdfjs and loads only
+when papers are read; it runs with eval disabled.
+
+---
+
 ## 2.35.0
 
 **Credit appraisal — how much can this borrower be lent.**
