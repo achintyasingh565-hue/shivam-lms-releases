@@ -374,5 +374,5 @@
     window.drLeadDate = drLeadDate; window.drAmounts = drAmounts; window.drRupees = drRupees;
     window.drParseBank = drParseBank; window.drParseItr = drParseItr; window.drParseSalary = drParseSalary;
     window.drClassify = drClassify; window.drItemsToLines = drItemsToLines; window.drCombine = drCombine;
-    window.drReadFile = drReadFile; window.drPdfjs = drPdfjs;
+    window.drReadFile = drReadFile; window.drPdfjs = drPdfjs; window.drPdfLines = drPdfLines;
   })();

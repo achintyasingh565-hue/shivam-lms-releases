@@ -9,6 +9,43 @@ charged, and the instalment itself moves forward, extending the schedule.
 
 ---
 
+## 2.38.1
+
+**Bank import never overrides what is already in the app.**
+- If the borrower already has a payment within 20 days of the bank credit, or
+  in the same month, the credit is shown under "Already has a payment" with the
+  existing entry (e.g. "In the app: ₹10,200 on 07-11-26 (Cash)") and is NOT
+  ticked — tick it only if it really is an extra payment.
+- The same check runs when you pick a borrower by hand.
+- A cheque already in the app as Pending is reported, and only marked Cleared
+  if you tick it.
+- Existing payments are never changed or removed by an import.
+
+---
+
+## 2.38.0
+
+**Import bank statement — payments recorded from the Axis / ICICI statement.**
+Payments tab → "Import bank statement". Open the statement downloaded from net
+banking (PDF or CSV; several files at once). Every credit is read on this
+computer and matched to a borrower — without needing the loan number:
+1. a cheque already entered in the app (it is marked Cleared, not added twice),
+2. a payer linked before (UPI ID; a remembered name only when the amount fits),
+3. the borrower's, guarantor's or co-applicant's phone number,
+4. sender name + an amount that fits (EMI, interest, arrears, outstanding).
+Name-only / amount-only / two-borrower cases go to "Check"; cash deposits and
+unknown senders to "Not matched" for you to assign; own-account transfers and
+bank interest are skipped; credits already in the app are skipped.
+
+Nothing is recorded until you have looked at the list and clicked Record.
+Fail-safes: a restore point is taken just before recording; every import is
+kept under "Earlier imports" with **Undo**, which removes exactly the payments
+that import added and puts cheque statuses back (payments you typed yourself
+are never touched); importing the same statement twice records nothing new.
+Payers you link are remembered for next time and travel with backups.
+
+---
+
 ## 2.37.1
 
 **Fix: fonts across all documents, and the receipt's extra page.**
