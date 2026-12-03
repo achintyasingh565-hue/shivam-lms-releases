@@ -652,6 +652,17 @@
     if(!confirm('Remove this payment entry? The borrower\u2019s balance will be recalculated.')) return;
     const _nm=l.name; l.payments.splice(idx,1); recomputeLoan(l); save(); logAudit('Payment Removed', _nm); renderPayReg(); refreshPayLoanDropdown();
   }
+  /* "Next EMI" only on the receipt for the latest payment of a loan still running —
+     on an older receipt the loan's current due date would be the wrong one. */
+  function _rcNextRow(l, idx, bal){
+    try{
+      var ps=Array.isArray(l.payments)?l.payments:[];
+      var latest=true; for(var i=0;i<ps.length;i++){ if(i!==idx && ps[i] && String(ps[i].date||'')>String((ps[idx]||{}).date||'')) { latest=false; break; } }
+      var due=l.due, amt=Number(l.emi)||0;
+      if(!latest || !(bal>0) || !due || !amt || /closed/i.test(String(l.status||''))) return '';
+      return '<tr><td class="k">'+(l.interestOnly?'Next interest':'Next EMI')+'</td><td class="v">'+inr(amt)+' due on <b>'+(fmtDate(due)||'')+'</b></td></tr>';
+    }catch(e){ return ''; }
+  }
   function payReceiptHTML(l, p, idx){
     var refNo='RCP/'+(l.acno||'')+'/'+(idx+1);
     var modeLine=esc(p.mode||'\u2014');
@@ -674,7 +685,7 @@
       'h2{text-align:center;font-size:16px;margin:14px 0;text-decoration:underline;letter-spacing:.5px;color:#0b1f4b;}'+
       '.refrow{display:flex;justify-content:space-between;font-size:12.5px;margin:14px 0 6px;}'+
       'table{width:100%;border-collapse:collapse;margin-top:10px;font-size:12.5px;}td{border:1px solid #bbb;padding:7px 11px;}td.k{width:44%;color:#0b1f4b;font-weight:600;background:#f7f7f7;}td.v{text-align:right;font-variant-numeric:tabular-nums;}'+
-      '.note{font-size:11.5px;font-style:italic;color:#555;margin-top:10px;}'+
+      '.note{font-size:11.5px;font-style:italic;color:#555;margin-top:10px;}.words{font-size:11.5px;color:#555;margin-top:6px;}'+
       '.sig{margin-top:52px;display:flex;justify-content:flex-end;}.sig div{text-align:center;font-size:12.5px;}.sig .ln{border-top:1px solid #444;padding-top:5px;margin-top:44px;min-width:210px;}'+
       '.foot{border-top:1px solid #c8a02a;margin-top:36px;padding-top:6px;text-align:center;font-size:11px;color:#555;font-style:italic;}'+
       '</style></head><body>'+
@@ -691,8 +702,11 @@
       '<tr><td class="k">Mode of payment</td><td>'+modeLine+'</td></tr>'+
       '<tr><td class="k">Amount received</td><td class="v"><b>'+inr(Number(p.amount)||0)+'</b></td></tr>'+
       '<tr><td class="k">Balance outstanding after this payment</td><td class="v">'+inr(bal)+'</td></tr>'+
+      _rcNextRow(l, idx, bal)+
       '</table>'+
+      '<div class="words">Amount in words: Rupees '+esc(String((typeof inrWords==='function')?inrWords(Number(p.amount)||0):'').replace(/\s*Only\s*$/i,''))+' Only</div>'+
       (pending?'<div class="note">Note: This payment is by cheque and is subject to realisation. The balance above will update once the cheque clears.</div>':'')+
+      ((typeof bankBoxHTML==='function' && bal>0)?bankBoxHTML({acno:l.acno, what:l.interestOnly?'interest':'emi'}):'')+
       '<div class="sig"><div>'+sigInner+'</div></div>'+
       '<div class="foot">This is a computer-generated receipt issued by Shivam Enterprises.</div>'+
       '</body></html>';
@@ -702,7 +716,7 @@
     var html=payReceiptHTML(l, l.payments[idx], idx);
     var f=document.createElement('iframe'); f.style.position='fixed'; f.style.right='0'; f.style.bottom='0'; f.style.width='0'; f.style.height='0'; f.style.border='0'; document.body.appendChild(f);
     var doc=f.contentWindow.document; doc.open(); doc.write(html); doc.close();
-    setTimeout(function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} setTimeout(function(){ f.remove(); },1500); },350);
+    setTimeout(function(){ printFrameWin(f.contentWindow); setTimeout(function(){ f.remove(); },1500); },350);
     try{ logAudit('Receipt Printed', (l.name||'')+' \u2014 '+inr(Number(l.payments[idx].amount)||0)); }catch(_){}
   }
   function renderPayTab(){ refreshPayLoanDropdown(); if($('payb_date')&&!$('payb_date').value)$('payb_date').value=todayISO(); refreshChargeUI(); payTabModeUI(); renderPayReg(); }

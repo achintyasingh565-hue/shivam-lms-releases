@@ -237,7 +237,7 @@
     var row = function (lbl, val, bold) { return '<tr><td></td><td class="r" colspan="2"' + (bold ? ' style="font-weight:700"' : '') + '>' + lbl + '</td><td class="r"' + (bold ? ' style="font-weight:700"' : '') + '>' + val + '</td></tr>'; };
     var so = p.relname ? ((p.reltype || 's/o').replace(/^./, function (x) { return x.toUpperCase(); }) + ' ' + p.relname) : '';
     var lessGst = (doc.mode === 'incl') ? 'Less: processing charges (GST included)' : 'Less: processing charges incl. GST (this invoice)';
-    return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + _e(doc.no.replace(/\//g, '-')) + '</title><style>'
+    return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + _e((typeof _docFileName === 'function') ? _docFileName(p.name, p.acno, (isCN ? 'Credit_Note_' : 'Tax_Invoice_') + String(doc.no || '').replace(/\//g, '-')) : String(doc.no || '').replace(/\//g, '-')) + '</title><style>'
       + '@page{size:A4;margin:14mm}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#141414;margin:0;font-size:13px;line-height:1.5;font-variant-numeric:lining-nums tabular-nums}'
       + '.wrap{max-width:720px;margin:0 auto;padding:6px}.hd{display:flex;justify-content:space-between;gap:18px;border-bottom:2px solid #0b1f4b;padding-bottom:10px}'
       + '.fn{font-family:Georgia,"Times New Roman",serif;font-size:22px;font-weight:700;letter-spacing:.6px;color:#0b1f4b}.mut{color:#555;font-size:12px;line-height:1.55}'
@@ -271,7 +271,8 @@
           + '<div class="ln"><span>Loan amount sanctioned</span><span>₹' + _m(p.principal) + '</span></div>'
           + '<div class="ln"><span>' + lessGst + '</span><span>− ₹' + _m(doc.total) + '</span></div>'
           + '<div class="ln" style="border-top:1px solid #bfb38a;margin-top:4px;padding-top:4px;font-weight:700"><span>Net amount paid to borrower</span><span>₹' + _m(Math.max(0, p.principal - doc.total)) + '</span></div>'
-          + '<div class="lb" style="margin-top:4px">Processing charges collected by deduction at disbursement</div></div>'))
+          + '<div class="lb" style="margin-top:4px">Processing charges collected by deduction at disbursement</div></div>'
+          + ((typeof bankBoxHTML === 'function') ? bankBoxHTML({ acno: p.acno, what: p.interestOnly ? 'interest' : 'emi' }) : '')))
       + '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:14px"><div class="lb">This is a computer-generated ' + (isCN ? 'credit note' : 'invoice') + '.</div>'
       + '<div class="sig"><div>For ' + _e(c.name) + '<br><span class="lb">Authorised signatory</span></div></div></div>'
       + '</div></body></html>';
@@ -300,7 +301,7 @@
     var fr = document.getElementById('gstFrame');
     try { fr.srcdoc = gstDocHTML(doc); } catch (e) {}
   }
-  function gstPrintDoc() { var fr = document.getElementById('gstFrame'); if (!fr) return; try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) {} }
+  function gstPrintDoc() { var fr = document.getElementById('gstFrame'); if (!fr) return; printFrameWin(fr.contentWindow); }
   function gstCloseDoc() { var ov = document.getElementById('gstOverlay'); if (ov) ov.style.display = 'none'; }
 
   /* ---------- issue from the register (a loan saved before this version) ---------- */

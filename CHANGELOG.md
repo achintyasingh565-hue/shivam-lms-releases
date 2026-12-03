@@ -9,6 +9,48 @@ charged, and the instalment itself moves forward, extending the schedule.
 
 ---
 
+## 2.37.1
+
+**Fix: fonts across all documents, and the receipt's extra page.**
+- Every printed document (receipts, notices, certificates, schedules, welcome
+  letter, letters, Loan File, agreements) now uses one clean font with even
+  figures — the serif body text printed GSTINs, dates and amounts with uneven
+  old-style numerals. The firm name keeps its serif, as on the tax invoice.
+- Pages are A4. The page body no longer stretches to the full sheet height, which
+  together with the margins pushed a one-page receipt onto a second page
+  carrying only the bottom corner graphic; that bottom corner is gone (the
+  top-left one and the watermark stay).
+
+---
+
+## 2.37.0
+
+**Bank details on the GST tax invoice and the payment receipt.**
+- A "Bank details" box: "Please pay your EMIs to the following account,
+  quoting your loan A/C no. …", then account name, type, bank and branch,
+  IFSC, account number and UPI ID. On the invoice it sits under the
+  disbursement summary (not on credit notes); on the receipt it shows while a
+  balance is still owed.
+- Firm Details has the bank fields — set to the Axis Bank current account
+  (Indira Nagar, Lucknow). Blank account number = no box.
+- Receipt: "Next EMI ₹… due on …" (latest receipt of a running loan only) and
+  the amount in words; the receipt now prints in the same clean font as the
+  invoice, with the firm name in its serif.
+
+---
+
+## 2.36.1
+
+**Fix: documents saved as "Shivam Enterprises Loan Management System.pdf".**
+Save-as-PDF names the file after the app window, so anything printed from a
+preview frame — the GST tax invoice, payment receipt, repayment and revised
+schedules, default notice, Loan File and credit-appraisal memo — came out with
+the app's name. Each now prints under its own name, e.g.
+`Achintya_SE-2627-0015_Tax_Invoice_SE-26-27-0001.pdf`,
+`Ramesh_Kumar_SE-2627-0006_Payment_Receipt_2026-12-05.pdf`.
+
+---
+
 ## 2.36.0
 
 **Credit appraisal: bank lending limits, papers read automatically, simpler screen.**

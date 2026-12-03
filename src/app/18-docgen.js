@@ -385,7 +385,7 @@
     var f=document.createElement('iframe'); f.style.position='fixed'; f.style.right='0'; f.style.bottom='0'; f.style.width='0'; f.style.height='0'; f.style.border='0';
     document.body.appendChild(f);
     var doc=f.contentWindow.document; doc.open(); doc.write(html); doc.close();
-    setTimeout(function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} setTimeout(function(){ f.remove(); }, 1500); }, 350);
+    setTimeout(function(){ printFrameWin(f.contentWindow); setTimeout(function(){ f.remove(); }, 1500); }, 350);
   }
   window._printSchedule=printSchedule;
 })();

@@ -1,6 +1,19 @@
 /* ===== Document download (custom filename) + WhatsApp ===== */
   function _docClean(x){ return String(x||'').trim().replace(/[^\w\u00C0-\u017F -]/g,'').replace(/\s+/g,'_'); }
   function _docFileName(name, acc, type){ var p=[_docClean(name),_docClean(acc),_docClean(type)].filter(Boolean); return (p.join('_')||'Document'); }
+  /* Print a document held in an iframe under the document's OWN title. The
+     "Save as PDF" dialog names the file after the app window's title, so an
+     invoice or receipt printed from a frame was saved as
+     "Shivam Enterprises Loan Management System.pdf" instead of the customer. */
+  function printFrameWin(w){
+    if(!w) return;
+    var old=document.title, t='';
+    try{ t=(w.document && w.document.title) || ''; }catch(e){}
+    if(t) document.title=t;
+    try{ w.focus(); w.print(); }catch(e){}
+    setTimeout(function(){ try{ document.title=old; }catch(e){} }, 1500);
+  }
+  window.printFrameWin=printFrameWin;
   function _printAs(name, acc, type, printFn){ var old=document.title; document.title=_docFileName(name,acc,type); try{ printFn(); }catch(e){} setTimeout(function(){ document.title=old; }, 2000); }
   function _waDoc(phone, name, acc, typeLabel){ var p=String(phone||'').replace(/\D/g,''); if(p.length===10) p='91'+p; else if(p.length===11&&p[0]==='0') p='91'+p.slice(1); if(!p){ toast('No phone number for this customer - open the loan to add one'); return; } var msg='Namaste '+(name||'')+', please find your '+(typeLabel||'document')+(acc?(' for account '+acc):'')+' attached.\n\n- Shivam Enterprises'; window.open('https://wa.me/'+p+'?text='+encodeURIComponent(msg), '_blank'); toast('WhatsApp opened - attach the saved PDF and send'); }
   function _certLoan(){ return loans.find(function(x){return x.id===(($('loadLoan')||{}).value);}); }
@@ -146,7 +159,7 @@
   window.printScheduleDoc=function(){ var d=window._schedData; if(!d) return; var html=docHTML(d);
     var f=document.createElement('iframe'); f.style.position='fixed'; f.style.right='0'; f.style.bottom='0'; f.style.width='0'; f.style.height='0'; f.style.border='0'; document.body.appendChild(f);
     var doc=f.contentWindow.document; doc.open(); doc.write(html); doc.close();
-    setTimeout(function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} setTimeout(function(){ f.remove(); },1500); },350);
+    setTimeout(function(){ printFrameWin(f.contentWindow); setTimeout(function(){ f.remove(); },1500); },350);
   };
 
   /* ===== Default / Demand Notices ===== */
@@ -314,7 +327,7 @@
     } catch(e) {} var html=defaultDocHTML(d, _dnEditedBody());
     var f=document.createElement('iframe'); f.style.position='fixed'; f.style.right='0'; f.style.bottom='0'; f.style.width='0'; f.style.height='0'; f.style.border='0'; document.body.appendChild(f);
     var doc=f.contentWindow.document; doc.open(); doc.write(html); doc.close();
-    setTimeout(function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} setTimeout(function(){ f.remove(); },1500); },350);
+    setTimeout(function(){ printFrameWin(f.contentWindow); setTimeout(function(){ f.remove(); },1500); },350);
   };
 
   /* ===== form-driven notice builder (overrides the list-based version above) ===== */

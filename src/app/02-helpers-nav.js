@@ -111,6 +111,15 @@
        the registration certificate: loans disbursed on or after it carry a tax
        invoice for the processing charge. gstAddress is the principal place of
        business exactly as registered, printed on every invoice. */
+    /* Current account for EMI collection — printed on tax invoices and
+       payment receipts. */
+    bankName:   'Axis Bank',
+    bankBranch: 'Indira Nagar, Lucknow',
+    bankAcName: 'SHIVAM ENTERPRISES',
+    bankAcno:   '926020030149552',
+    bankIfsc:   'UTIB0000355',
+    bankAcType: 'Current',
+    bankUpi:    'shivamenterprises002@axisbank',
     gstFrom:    '2026-11-20',
     gstAddress: 'D-295, First Floor, D-Block, Indira Nagar, Church Road, Lucknow, Uttar Pradesh 226016',
     email:      'shivamenterprises.finance@gmail.com'
@@ -165,18 +174,22 @@
      Chromium drops fixed-position elements onto a single (often blank) page when
      printing multi-page documents, which put the corners on the wrong page. Absolute
      anchors them to the body box, so they frame the document reliably. */
+  /* Page size: A4. No min-height on the body: a full-viewport body plus the page
+     margins came to more than one sheet, so a one-page receipt printed a second,
+     empty page carrying only the bottom corner. */
   function docBrandCSS(){
-    return 'html,body{position:relative;}'
-      + '@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact;} body{min-height:100vh;}}'
+    return '@page{size:A4;}html,body{position:relative;}'
+      + '@media print{*{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}'
       + '.doc-wm{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-32deg);white-space:nowrap;'
       + 'font-family:Arial,Helvetica,sans-serif;font-weight:800;font-size:74px;letter-spacing:4px;color:#0b1f4b;opacity:.045;z-index:-1;pointer-events:none;}'
       + '.doc-corner{position:absolute;width:32mm;height:32mm;z-index:-1;pointer-events:none;}'
-      + '.doc-corner.tl{top:0;left:0;}.doc-corner.br{bottom:0;right:0;transform:rotate(180deg);}'
-      // Elegant serif for the letter prose (name, titles and body); clean sans is kept
-      // for the number tables so financial figures stay crisp and aligned.
-      + '.name{font-family:Georgia,"Times New Roman",serif;}h2{font-family:Georgia,"Times New Roman",serif;}'
-      + 'body{font-family:Georgia,"Times New Roman",serif !important;}'
-      + 'table,table td,table th{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif !important;}';
+      + '.doc-corner.tl{top:0;left:0;}'
+      // One clean sans for every word and figure, with even (lining) numerals — the
+      // serif's old-style figures made GSTINs, dates and amounts look uneven. The
+      // firm name alone keeps the serif, as on the tax invoice.
+      + 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif !important;font-variant-numeric:lining-nums tabular-nums;}'
+      + 'h1,h2,h3,table,table td,table th{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif !important;}'
+      + '.name{font-family:Georgia,"Times New Roman",serif !important;}';
   }
   function _docCornerSVG(cls){
     return '<svg class="doc-corner '+cls+'" viewBox="0 0 150 150" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
@@ -186,7 +199,7 @@
   }
   function docBrandHTML(withWatermark){
     return (withWatermark ? ('<div class="doc-wm">'+esc(FIRM().name)+'</div>') : '')
-      + _docCornerSVG('tl') + _docCornerSVG('br');
+      + _docCornerSVG('tl');
   }
   try{ window.docBrandCSS=docBrandCSS; window.docBrandHTML=docBrandHTML; }catch(e){}
 

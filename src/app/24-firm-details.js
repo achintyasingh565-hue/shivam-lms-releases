@@ -37,6 +37,14 @@ function firmPanelHTML() {
     + '      <input id="firm_udyam" value="' + val(f.udyam) + '"></div>'
     + '    <div class="fg" style="grid-column:1/-1;"><label>Money Lender’s Licence No. <span style="font-weight:400;color:#94a3b8;">(add later when issued — shows on all documents)</span></label>'
     + '      <input id="firm_licence" value="' + val(f.licence) + '" placeholder="e.g. ML/UP/2026/XXXX"></div>'
+    + '    <div class="fg" style="grid-column:1/-1;margin-top:6px;"><label style="font-size:13px;color:var(--navy);">Bank account for EMI payments <span style="font-weight:400;color:#94a3b8;">(printed on tax invoices and payment receipts; leave the account number blank to hide it)</span></label></div>'
+    + '    <div class="fg"><label>Bank name</label><input id="firm_bankName" value="' + val(f.bankName) + '"></div>'
+    + '    <div class="fg"><label>Branch</label><input id="firm_bankBranch" value="' + val(f.bankBranch) + '"></div>'
+    + '    <div class="fg"><label>Account name</label><input id="firm_bankAcName" value="' + val(f.bankAcName) + '"></div>'
+    + '    <div class="fg"><label>Account type</label><input id="firm_bankAcType" value="' + val(f.bankAcType) + '" placeholder="Current"></div>'
+    + '    <div class="fg"><label>Account number</label><input id="firm_bankAcno" value="' + val(f.bankAcno) + '"></div>'
+    + '    <div class="fg"><label>IFSC</label><input id="firm_bankIfsc" value="' + val(f.bankIfsc) + '"></div>'
+    + '    <div class="fg" style="grid-column:1/-1;"><label>UPI ID</label><input id="firm_bankUpi" value="' + val(f.bankUpi) + '"></div>'
     + '  </div>'
     + '  <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">'
     + '    <button class="btn btn-primary" onclick="saveFirmDetails()">Save firm details</button>'
@@ -73,11 +81,19 @@ window.saveFirmDetails = function () {
   if (typeof currentUser !== 'undefined' && currentUser && currentUser.role !== 'admin') { toast('Only an Administrator can change firm details'); return; }
   const g = (id) => (($(id) && $(id).value) || '').trim();
   const next = { name: g('firm_name'), address: g('firm_address'), phones: g('firm_phones'), gstin: g('firm_gstin'), udyam: g('firm_udyam'), licence: g('firm_licence'),
-                 gstFrom: g('firm_gstFrom'), gstAddress: g('firm_gstAddress'), email: g('firm_email') };
+                 gstFrom: g('firm_gstFrom'), gstAddress: g('firm_gstAddress'), email: g('firm_email'),
+                 bankName: g('firm_bankName'), bankBranch: g('firm_bankBranch'), bankAcName: g('firm_bankAcName'), bankAcType: g('firm_bankAcType'),
+                 bankAcno: g('firm_bankAcno').replace(/\s+/g, ''), bankIfsc: g('firm_bankIfsc').toUpperCase(), bankUpi: g('firm_bankUpi') };
   if (!next.name) { toast('⚠ The firm name cannot be empty'); $('firm_name').focus(); return; }
   if (!next.address) { toast('⚠ The office address cannot be empty'); $('firm_address').focus(); return; }
   if (next.gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/i.test(next.gstin)) {
     if (!confirm('That GSTIN does not look like a standard 15-character GSTIN.\n\nSave it anyway?')) { $('firm_gstin').focus(); return; }
+  }
+  if (next.bankIfsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(next.bankIfsc)) {
+    if (!confirm('That IFSC does not look right (11 characters, like UTIB0000355).\n\nSave it anyway?')) { $('firm_bankIfsc').focus(); return; }
+  }
+  if (next.bankUpi && !/^[\w.\-]{2,}@[A-Za-z][\w]{1,}$/.test(next.bankUpi)) {
+    if (!confirm('That UPI ID does not look right (like name@bank).\n\nSave it anyway?')) { $('firm_bankUpi').focus(); return; }
   }
   next.gstin = next.gstin.toUpperCase();
   next.udyam = next.udyam.toUpperCase();

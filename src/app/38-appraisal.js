@@ -567,7 +567,7 @@
       var lvlName = { bad: 'Adverse', warn: 'Caution', info: 'Note', ok: 'Positive' };
       var ptName = (PROP_TYPES.find(function (x) { return x[0] === i.propType; }) || [0, 'Property'])[1];
       var trip = function (arr, suf) { return (arr || []).map(function (x) { return x ? (x + suf) : '—'; }).join('</td><td>'); };
-      return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Credit_Appraisal_' + _e((info.acno || info.name || '').replace(/[^\w-]+/g, '_')) + '</title><style>'
+      return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + _e((typeof _docFileName === 'function') ? _docFileName(info.name, info.acno, 'Credit_Appraisal') : 'Credit_Appraisal') + '</title><style>'
         + '@page{size:A4;margin:14mm}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#141414;margin:0;font-size:12.5px;line-height:1.5;font-variant-numeric:lining-nums tabular-nums}'
         + '.wrap{max-width:740px;margin:0 auto;padding:6px}.hd{display:flex;justify-content:space-between;gap:18px;border-bottom:2px solid #0b1f4b;padding-bottom:10px}'
         + '.fn{font-family:Georgia,"Times New Roman",serif;font-size:21px;font-weight:700;letter-spacing:.6px;color:#0b1f4b}.mut{color:#555;font-size:11.5px}'
@@ -633,5 +633,5 @@
       _openMemo(rec, { name: f.name, acno: f.acno, phone: f.phone, principal: _n(_v('m_principal')) });
     };
     window.apprMemoClose = function () { var ov = _el('apprMemo'); if (ov) ov.classList.remove('show'); };
-    window.apprMemoPrint = function () { var fr = _el('apprMemoFrame'); try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) {} };
+    window.apprMemoPrint = function () { var fr = _el('apprMemoFrame'); if (fr) printFrameWin(fr.contentWindow); };
   })();

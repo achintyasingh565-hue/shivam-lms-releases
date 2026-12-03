@@ -39,7 +39,7 @@
     // enough to always land on ONE page (footer included).
     return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(_docFileName('Letter', ref || '', date || '')) + '</title><style>'
       + brandCSS
-      + '@page{size:A4;margin:10mm;} html,body{margin:0;padding:0;} body{font-family:Georgia,"Times New Roman",serif;color:#1b1b1b;position:relative;box-sizing:border-box;min-height:0;padding-bottom:26mm;}'
+      + '@page{size:A4;margin:10mm;} html,body{margin:0;padding:0;} body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-variant-numeric:lining-nums tabular-nums;color:#1b1b1b;position:relative;box-sizing:border-box;min-height:0;padding-bottom:26mm;}'
       + '@media print{body{min-height:0;}}'
       + '#lhpage{overflow:hidden;} #lhsheet{transform-origin:top left;}'
       + '@media print{.lhfoot{position:fixed;left:0;right:0;bottom:0;margin:0;background:#fff;} .lhcorner-br{position:fixed;}}'
