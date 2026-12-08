@@ -411,6 +411,7 @@
           try{ if(extras.settings && typeof applySettings==='function') applySettings(extras.settings); }catch(e){}
           /* tax invoices are MERGED, never replaced: a restore must not lose an invoice issued since */
           try{ if(Array.isArray(extras.gstlog) && typeof gstLogMerge==='function') gstLogMerge(extras.gstlog); }catch(e){}
+          try{ if(Array.isArray(extras.docreg) && typeof docRegMerge==='function') docRegMerge(extras.docreg); }catch(e){}
           try{ if(Array.isArray(extras.audit) && extras.audit.length){ const cur=auditAll(); const seen={}; const merged=cur.concat(extras.audit).filter(function(x){ if(!x||!x.ts) return false; const k=x.ts+'|'+(x.user||'')+'|'+(x.action||'')+'|'+(x.detail||''); if(seen[k]) return false; seen[k]=1; return true; }).sort(function(a,b){ return a.ts-b.ts; }); localStorage.setItem('shivam_audit_v1', JSON.stringify(merged.slice(-5000))); } }catch(e){}
           if(extras.wacfg){ let cur={}; try{ cur=JSON.parse(localStorage.getItem('shivam_wacfg_v1')||'{}')||{}; }catch(e){} localStorage.setItem('shivam_wacfg_v1', JSON.stringify(Object.assign({}, extras.wacfg, {token:cur.token, tokenEnc:cur.tokenEnc}))); }
           /* Scans ride in the same file when the tick-box was used. The vault restore is

@@ -9,6 +9,34 @@ charged, and the instalment itself moves forward, extending the schedule.
 
 ---
 
+## 2.41.0
+
+**Every document has its own reference number.**
+- No Dues certificates: `NOC/26-27/0001`, payment receipts: `RCP/26-27/0001`,
+  letters on the letterhead and demand notices: `LTR/26-27/0001`. Each series
+  restarts on 1 April. A number is given the first time a document is printed,
+  is never reused, and a reprint keeps it.
+- The loan A/C number stays where it belongs — in the text and its own row.
+- Receipts for payments recorded before this version keep their old number.
+
+**No Dues certificate — three versions, and tracking.**
+- Unsecured loan: NO DUES CERTIFICATE.
+- Secured, papers returned: NO DUES & NO OBJECTION CERTIFICATE (no objection to
+  the release of the property from the mortgage).
+- Secured, papers kept for a running loan: NO DUES CERTIFICATE, and the
+  borrower signs an ACKNOWLEDGEMENT & NO OBJECTION to the papers being kept.
+- The No Dues screen shows the certificate number, when it was issued, and
+  whether the signed acknowledgement is back ("Acknowledgement received").
+- Reports → Documents Issued: every numbered document by year, with
+  acknowledgements pending; CSV and print. The register is in the backup.
+
+**Online payments: UPI / NEFT / RTGS / IMPS.**
+- Recording an online payment asks which; the bank-statement import fills it
+  in. Receipts show "Online (UPI)"; the No Dues certificate and acknowledgement
+  take the mode of the final payment.
+
+---
+
 ## 2.40.0
 
 **A borrower's details stay the same on all his loans.**

@@ -9,7 +9,7 @@
             </div>
             <div class="pay-row">
               <div class="fg"><label>Date</label><input id="payb_date" type="date"></div>
-              <div class="fg"><label>Mode</label><select id="payb_mode" onchange="payTabModeUI()"><option value="Cash">Cash</option><option value="Cheque">Cheque</option><option value="Online">Online (UPI / NEFT / IMPS)</option></select></div>
+              <div class="fg"><label>Mode</label><select id="payb_mode" onchange="payTabModeUI()"><option value="Cash">Cash</option><option value="Cheque">Cheque</option><option value="Online">Online (UPI / NEFT / RTGS / IMPS)</option></select></div>
             </div>
             <div class="pay-row" id="payb_cheqRow" style="display:none;">
               <div class="fg"><label>Cheque No.</label><input id="payb_cheqno"></div>
@@ -17,7 +17,8 @@
               <div class="fg"><label>Cheque status</label><select id="payb_status"><option value="Cleared">Cleared</option><option value="Pending">Pending</option></select></div>
             </div>
             <div class="pay-row" id="payb_onlineRow" style="display:none;">
-              <div class="fg full"><label>Reference / UTR No.</label><input id="payb_ref"></div>
+              <div class="fg"><label>Paid by</label><select id="payb_via"><option value="UPI">UPI</option><option value="NEFT">NEFT</option><option value="RTGS">RTGS</option><option value="IMPS">IMPS</option></select></div>
+              <div class="fg grow2"><label>Reference / UTR No.</label><input id="payb_ref"></div>
             </div>
             <label class="pay-intonly">
               <input type="checkbox" id="payb_intonly" onchange="payIntOnlyToggle()">

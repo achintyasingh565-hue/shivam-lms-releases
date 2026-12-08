@@ -297,6 +297,7 @@
         var d = r.det, mode = d.mode === 'Cheque' ? 'Cheque' : (d.mode === 'Cash' ? 'Cash' : 'Online');
         var p = { pid: _payId(), date: r.tx.date, mode: mode, amount: r.amount, cheque: mode === 'Cheque' ? (d.chq || '') : '', bank: '',
                   ref: mode === 'Online' ? (d.utr || d.mode) : (mode === 'Cash' ? 'Bank cash deposit' : ''), status: 'Cleared', importId: imp.id };
+        if (mode === 'Online' && /^(UPI|NEFT|RTGS|IMPS)$/.test(d.mode)) p.via = d.mode;
         l.payments.push(p); touched[l.id] = l;
         imp.added.push({ loanId: l.id, pid: p.pid, amount: p.amount, date: p.date, name: l.name || '' });
         if (r.remember) payerKeys(d).forEach(function (k) { payers[k] = l.id; });

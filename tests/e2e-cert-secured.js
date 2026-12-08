@@ -79,7 +79,7 @@ const path = require('path');
     'certificate shows Rs 30,000 + Secured':      /30,000/.test(out.certAmount) && /Secured/.test(out.certSecured),
     'receipt shows Rs 30,000 + Secured':          /30,000/.test(out.rcptAmount) && /Secured/.test(out.rcptSecured),
     'secured handover note shown on both':        out.certNoteShown === true && out.rcptNoteShown === true,
-    'handover note mentions property papers':     /property\s*\/\s*mortgage papers/i.test(out.certNoteText),
+    'handover note mentions property papers':     /property\s*\/\s*(mortgage papers|title documents)/i.test(out.certNoteText),
     'Hindi translates status + note':             /सुरक्षित|बंधक/.test(out.certSecuredHi) && out.noteHiOk === true,
     'unsecured hides the handover note':          out.noteHiddenWhenUnsecured === true && /Unsecured/.test(out.unsecuredLabel),
     'closing msg shows full amount 30,000 + A/C': /30,000/.test(out.closedMsg) && !/28,800/.test(out.closedMsg) && /SE-9001/.test(out.closedMsg),

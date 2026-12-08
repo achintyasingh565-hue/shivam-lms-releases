@@ -450,6 +450,7 @@
       bank: mode==='Cheque'?$('pay_bank').value.trim():'',
       ref: mode==='Online'?$('pay_ref').value.trim():'',
       status: mode==='Cheque'?$('pay_status').value:'Cleared' };
+    if(mode==='Online' && $('pay_via') && $('pay_via').value) p.via=$('pay_via').value;   // UPI / NEFT / RTGS / IMPS
     if(isDuplicatePayment({payments:modalPayments}, p) && !confirm('An identical payment of '+inr(amt)+' ('+mode+') on '+fmtDate(p.date)+' is already in this list.\n\nAdd it again anyway?')){ toast('Duplicate payment not added'); return; }
     modalPayments.push(p);
     $('pay_amt').value=''; $('pay_cheqno').value=''; $('pay_bank').value=''; if($('pay_ref'))$('pay_ref').value='';
@@ -472,7 +473,7 @@
     $('m_paid').value=cleared;
     window._mClearedAll=_clearedAll;   // all money in, for the Received line
     const rows=(modalPayments||[]).map((p,i)=>{
-      const chq=p.mode==='Cheque'?` · Chq ${esc(p.cheque||'—')}${p.bank?(' / '+esc(p.bank)):''}`:(p.mode==='Online'?` · Ref ${esc(p.ref||'—')}`:'');
+      const chq=p.mode==='Cheque'?` · Chq ${esc(p.cheque||'—')}${p.bank?(' / '+esc(p.bank)):''}`:(p.mode==='Online'?` · ${(typeof payVia==='function'&&payVia(p))?esc(payVia(p))+' · ':''}Ref ${esc(p.ref||'—')}`:'');
       const badge=p.status==='Cleared'?'<span class="pp ok">Cleared</span>':(p.status==='Bounced'?'<span class="pp" style="background:#fde8e8;color:#b42318;">Bounced</span>':'<span class="pp pend">Pending</span>');
       let tog='';
       if(p.mode==='Cheque'){

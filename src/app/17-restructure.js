@@ -177,7 +177,13 @@
     return type==='final'?'FINAL DEMAND NOTICE':'NOTICE OF DEMAND';
   }
   function _dnRelLabel(r){ if(window._dnLang==='hi'){ return r==='daughter of'?'पुत्री':(r==='wife of'?'पत्नी':'पुत्र'); } return r||'S/o'; }
-  function _dnRef(acno, iso){ var y=String(iso).replace(/-/g,'').slice(2); return 'SE/DN/'+((acno||'').replace(/\s+/g,'')||'ACC')+'/'+y; }
+  /* a notice takes its number from the letters series (LTR/26-27/0001); the same
+     notice — same loan, type and date — keeps its number when printed again */
+  function _dnKey(d){ return 'dn:'+(String(d.acno||'').replace(/\s+/g,'')||String(d.name||'').trim().toLowerCase())+'|'+(d.type||'')+'|'+(d.today||''); }
+  function _dnRef(d){
+    try{ if(typeof docLtrFor==='function') return docLtrFor(_dnKey(d), d.today); }catch(e){}
+    var y=String(d.today).replace(/-/g,'').slice(2); return 'SE/DN/'+((d.acno||'').replace(/\s+/g,'')||'ACC')+'/'+y;
+  }
   /* ---- editable, savable notice wording (per type + language) ---- */
   var DN_TPL_STORE='shivam_dn_tpl_v1';
   function _dnDefaultTpl(type,lang){
@@ -324,7 +330,16 @@
             heading:'\u2139  ARREARS TO DATE \u2014 CHECK BEFORE ISSUING',
             reason:'Confirm these figures match the notice before it is printed and sent.',
             confirmText:'Print the default notice?' })) return;
-    } catch(e) {} var html=defaultDocHTML(d, _dnEditedBody());
+    } catch(e) {}
+    var _body=_dnEditedBody();
+    try{
+      if(typeof docLtrIssue==='function'){
+        var _shown=_dnRef(d);
+        var _lt=docLtrIssue({ date:d.today, key:_dnKey(d), title:(d.type==='final'?'Final demand notice':'Demand notice'), loanId:_dId||'', acno:d.acno||'', name:d.name||'' });
+        if(_lt && _lt.no && _lt.no!==_shown) _body=String(_body).split(_shown).join(_lt.no);
+      }
+    }catch(e){}
+    var html=defaultDocHTML(d, _body);
     var f=document.createElement('iframe'); f.style.position='fixed'; f.style.right='0'; f.style.bottom='0'; f.style.width='0'; f.style.height='0'; f.style.border='0'; document.body.appendChild(f);
     var doc=f.contentWindow.document; doc.open(); doc.write(html); doc.close();
     setTimeout(function(){ printFrameWin(f.contentWindow); setTimeout(function(){ f.remove(); },1500); },350);
@@ -333,7 +348,7 @@
   /* ===== form-driven notice builder (overrides the list-based version above) ===== */
   function _dnBody(d){
     var hi=window._dnLang==='hi';
-    var ref=_dnRef(d.acno, d.today);
+    var ref=_dnRef(d);
     var L=hi?{to:'सेवा में,',mob:'मोबाइल: ',refL:'संदर्भ:',dateL:'दिनांक:',sub:'विषय: ',acct:' — ऋण खाता ',forSig:'शिवम एंटरप्राइजेज की ओर से',signer:'अधिकृत हस्ताक्षरकर्ता'}
              :{to:'To,',mob:'Mobile: ',refL:'Ref:',dateL:'Date:',sub:'Subject: ',acct:' — Loan Account ',forSig:'For <b>Shivam Enterprises</b>',signer:'Authorised Signatory'};
     var relLine=(d.relname?('<br>'+esc(_dnRelLabel(d.relation))+' '+esc(d.relname)):'');

@@ -18,12 +18,16 @@ function world(book) {
   const E = { loadLoan: el(), f_secured: el(), f_papers: el(), f_papersWrap: el(), f_papersHint: el(), f_ref: el(),
     c_secnote: el('ORIGINAL-CERT-NOTE'), r_secnote: el('ORIGINAL-ACK-NOTE'), c_t_secured: el(), r_t_secured: el() };
   const body = [el('first'), el('ORIGINAL-BODY')];
+  const ctitle = el('NO DUES CERTIFICATE'), rtitle = el('ACKNOWLEDGEMENT RECEIPT'), rsub = el('( No Dues Certificate Issuance )'), rgot = el('No Dues Certificate');
+  const rb0 = Object.assign(el('I, ... received the <b>No Dues Certificate</b>'), { querySelector: (q) => (q === 'b' ? rgot : null) });
+  E.pageCert = Object.assign(el(), { querySelectorAll: (q) => (q === '.body-txt' ? body : []), querySelector: (q) => (q === '.doc-title' ? ctitle : null) });
+  E.pageRcpt = Object.assign(el(), { querySelectorAll: (q) => (q === '.body-txt' ? [rb0] : []), querySelector: (q) => (q === '.doc-title' ? rtitle : (q === '.doc-sub' ? rsub : null)) });
   const ctx = { String, Object, Array, JSON, loans: book, esc: (s) => String(s == null ? '' : s),
     custKeyOf: (l) => 'ph:' + String(l.phone || '').replace(/\D/g, '') + '|nm:' + String(l.name || '').trim().toLowerCase(),
-    document: { getElementById: (id) => E[id] || null, querySelectorAll: (q) => (q === '#pageCert .body-txt' ? body : []) }, confirm: () => true };
+    document: { getElementById: (id) => E[id] || null, querySelectorAll: () => [] }, confirm: () => true };
   ctx.window = ctx; vm.createContext(ctx);
   vm.runInContext(rd('42-security-link.js'), ctx);
-  ctx.E = E; ctx.body = body;
+  ctx.E = E; ctx.body = body; ctx.T = { ctitle, rtitle, rsub, rgot };
   // the select: setting innerHTML defines its options; value must be one of them
   Object.defineProperty(E.f_papers, 'innerHTML', { set(v) { this._h = v; this.opts = (v.match(/value="([^"]*)"/g) || []).map((x) => x.slice(7, -1)); }, get() { return this._h; } });
   return ctx;
@@ -57,19 +61,26 @@ chk('  and still offers "Returned to the borrower"', W.E.f_papers.opts[0], '');
 W.secApplyNoc();
 chk('certificate: retained for the running loan', /retained by Shivam Enterprises<\/b> as security for the borrower’s other running loan <b>A\/C SE-2627-0012/.test(W.E.c_secnote.innerHTML) && /House, 12, Aliganj, Lucknow/.test(W.E.c_secnote.innerHTML), true);
 chk('  "mortgage released" sentence removed', [/released/.test(W.body[1].innerHTML), W.body[1].innerHTML.endsWith('against the said loan.')], [false, true]);
-chk('acknowledgement: borrower agrees papers stay for that loan', /continue to be held by Shivam Enterprises as security for my loan <b>A\/C SE-2627-0012/.test(W.E.r_secnote.innerHTML) && /loan A\/C SE-2627-0006 was secured/.test(W.E.r_secnote.innerHTML), true);
+chk('acknowledgement: borrower has no objection to papers staying for that loan', /I have no objection to Shivam Enterprises retaining the original property \/ title documents as security for my loan A\/C SE-2627-0012/.test(W.E.r_secnote.innerHTML) && /loan A\/C SE-2627-0006 was secured/.test(W.E.r_secnote.innerHTML), true);
+chk('  titles: NO DUES CERTIFICATE + ACKNOWLEDGEMENT & NO OBJECTION', [W.T.ctitle.innerHTML, W.T.rtitle.innerHTML, W.T.rsub.innerHTML], ['NO DUES CERTIFICATE', 'ACKNOWLEDGEMENT &amp; NO OBJECTION', '( No Dues Certificate · Retention of Property Papers )']);
 chk('security row says so', [W.E.c_t_secured.textContent, W.E.r_t_secured.textContent], ['Secured — House, 12, Aliganj, Lucknow (papers retained for A/C SE-2627-0012)', 'Secured — papers retained for A/C SE-2627-0012']);
 
-// choosing "Returned" puts the normal wording back exactly
+// choosing "Returned": NO DUES & NO OBJECTION, papers handed back
 W.E.f_papers.value = ''; W.secApplyNoc();
-chk('"Returned" restores the original wording', [W.E.c_secnote.innerHTML, W.E.r_secnote.innerHTML, W.body[1].innerHTML], ['ORIGINAL-CERT-NOTE', 'ORIGINAL-ACK-NOTE', 'ORIGINAL-BODY']);
-// unsecured hides the control and changes nothing
+chk('"Returned": No Dues & No Objection Certificate', [W.T.ctitle.innerHTML, W.T.rtitle.innerHTML, W.T.rgot.innerHTML], ['NO DUES &amp; NO OBJECTION CERTIFICATE', 'ACKNOWLEDGEMENT RECEIPT', 'No Dues &amp; No Objection Certificate']);
+chk('  no objection to release of the mortgage, papers returned', /has no objection to the release of the said property from the mortgage<\/b> and to the cancellation of any charge/.test(W.E.c_secnote.innerHTML) && /handed back to me in full/.test(W.E.r_secnote.innerHTML) && W.body[1].innerHTML === 'ORIGINAL-BODY', true);
+chk('  security rows', [W.E.c_t_secured.textContent, W.E.r_t_secured.textContent], ['Secured — House, 12, Aliganj, Lucknow (papers returned)', 'Secured — papers returned']);
+// unsecured hides the control; plain No Dues Certificate
 W.E.f_papers.value = 'B'; W.E.f_secured.value = 'no'; W.secApplyNoc();
-chk('unsecured: control hidden, wording untouched', [W.E.f_papersWrap.style.display, W.E.c_secnote.innerHTML], ['none', 'ORIGINAL-CERT-NOTE']);
+chk('unsecured: control hidden, plain titles, notes untouched', [W.E.f_papersWrap.style.display, W.E.c_secnote.innerHTML, W.T.ctitle.innerHTML, W.T.rtitle.innerHTML], ['none', 'ORIGINAL-CERT-NOTE', 'NO DUES CERTIFICATE', 'ACKNOWLEDGEMENT RECEIPT']);
+chk('  no mortgage sentence for an unsecured loan', W.body[1].innerHTML.endsWith('against the said loan.'), true);
 
 // Hindi
 W.E.f_secured.value = 'yes'; W.window._certLang = 'hi'; W.secApplyNoc();
-chk('Hindi wording', /सुरक्षित रखे गए हैं/.test(W.E.c_secnote.innerHTML) && /खाता SE-2627-0012/.test(W.E.r_secnote.innerHTML), true);
+chk('Hindi wording', /सुरक्षित रखे गए हैं/.test(W.E.c_secnote.innerHTML) && /खाता SE-2627-0012/.test(W.E.r_secnote.innerHTML) && /कोई आपत्ति नहीं/.test(W.E.r_secnote.innerHTML), true);
+W.E.f_papers.value = ''; W.secApplyNoc();
+chk('Hindi: अदेयता एवं अनापत्ति प्रमाण पत्र', [W.T.ctitle.innerHTML, /कोई आपत्ति नहीं/.test(W.E.c_secnote.innerHTML)], ['अदेयता एवं अनापत्ति प्रमाण पत्र', true]);
+W.window._certLang = 'en';
 
 // ---- the other running loan is offered even when its record is not marked secured
 book = [L({ id: 'A', acno: '16272', secured: false }), L({ id: 'B', acno: 'SE-2627-0007', secured: false }), L({ id: 'C', acno: '16244', status: 'Closed' })];

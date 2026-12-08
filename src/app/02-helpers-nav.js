@@ -82,7 +82,7 @@
     try{ if(typeof recomputeAll==='function') recomputeAll(); }catch(e){}   // reports always reflect the latest payments
     _repView=v;
     var seg=$('repseg'); if(seg){ [...seg.children].forEach(b=>b.classList.toggle('active', b.dataset.r===v)); }
-    var fn={collection:repCollection, cashbook:repCashbook, cheque:repCheque, online:repOnline, status:repStatus, overdue:repOverdue, schedule:repSchedule, statement:repStatement, interest:repInterest, efficiency:repEfficiency, pnl:repPnl, gst:(typeof repGst==='function'?repGst:null)}[v];
+    var fn={collection:repCollection, cashbook:repCashbook, cheque:repCheque, online:repOnline, status:repStatus, overdue:repOverdue, schedule:repSchedule, statement:repStatement, interest:repInterest, efficiency:repEfficiency, pnl:repPnl, gst:(typeof repGst==='function'?repGst:null), docs:(typeof repDocs==='function'?repDocs:null)}[v];
     if(fn) fn();
   }
   if($('repseg')) $('repseg').addEventListener('click', e=>{ var b=e.target.closest('button'); if(b&&b.dataset.r) setReportView(b.dataset.r); });
@@ -90,7 +90,7 @@
   /* ---- shared helpers ---- */
   function repTile(label,val,cls){ return '<div class="ptile '+(cls||'')+'"><span>'+esc(label)+'</span><b>'+val+'</b></div>'; }
   function repMonthStart(){ return todayISO().slice(0,8)+'01'; }
-  function repChqRef(p){ if(p.mode==='Cheque'){ return (p.cheque?('Chq '+esc(p.cheque)):'')+(p.bank?(' / '+esc(p.bank)):''); } return esc(p.ref||''); }
+  function repChqRef(p){ if(p.mode==='Cheque'){ return (p.cheque?('Chq '+esc(p.cheque)):'')+(p.bank?(' / '+esc(p.bank)):''); } var v=(typeof payVia==='function')?payVia(p):''; return (v&&p.mode==='Online'?(esc(v)+' \u00b7 '):'')+esc(p.ref||''); }
   function repLoanPayable(l){ if(l.tpay!=null && Number(l.tpay)>0) return Number(l.tpay); var P=Number(l.principal)||0, r=Number(l.rate)||0, t=Number(l.tenure)||0; var tint=Math.round(P*r/100*t); return P+tint; }
   function csvCell(v){ v=(v==null?'':String(v)); if(/[",\n]/.test(v)){ v='"'+v.replace(/"/g,'""')+'"'; } return v; }
   function repCSV(filename, header, rows){ var lines=[header].concat(rows).map(a=>a.map(csvCell).join(',')); download(filename, lines.join('\r\n'), 'text/csv'); }

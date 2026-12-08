@@ -563,6 +563,7 @@
       bank: mode==='Cheque'?$('payb_bank').value.trim():'',
       ref: mode==='Online'?$('payb_ref').value.trim():'',
       status: mode==='Cheque'?$('payb_status').value:'Cleared' };
+    if(mode==='Online' && $('payb_via') && $('payb_via').value) p.via=$('payb_via').value;   // UPI / NEFT / RTGS / IMPS
     if(isInt){ p.intOnly=true; p.type='Interest'; }
     else if($('payb_principal') && $('payb_principal').checked){ p.kind='principal'; }   /* returns principal on a byaj loan */   // services the month's interest; principal unchanged
     if(!Array.isArray(l.payments)) l.payments=[];
@@ -581,7 +582,7 @@
   }
   function payAllRows(){
     const rows=[];
-    loans.forEach(l=>{ (l.payments||[]).forEach((p,idx)=>{ rows.push({loanId:l.id, idx, name:l.name, acno:l.acno, date:p.date, mode:p.mode, amount:Number(p.amount)||0, cheque:p.cheque||'', bank:p.bank||'', ref:p.ref||'', status:p.status, intOnly:!!(p.intOnly||p.type==='Interest')}); }); });
+    loans.forEach(l=>{ (l.payments||[]).forEach((p,idx)=>{ rows.push({loanId:l.id, idx, name:l.name, acno:l.acno, date:p.date, mode:p.mode, amount:Number(p.amount)||0, cheque:p.cheque||'', bank:p.bank||'', ref:p.ref||'', via:(typeof payVia==='function'?payVia(p):''), status:p.status, intOnly:!!(p.intOnly||p.type==='Interest')}); }); });
     rows.sort((a,b)=> (b.date||'').localeCompare(a.date||''));
     return rows;
   }
@@ -611,7 +612,7 @@
     const _more=Math.max(0,_total-renderPayReg._lim);
     rows=rows.slice(0,renderPayReg._lim);
     body.innerHTML=rows.map(r=>{
-      const chq = r.mode==='Cheque' ? (esc(r.cheque||'\u2014')+(r.bank?(' / '+esc(r.bank)):'')) : (r.mode==='Online'?('Ref '+esc(r.ref||'\u2014')):'\u2014');
+      const chq = r.mode==='Cheque' ? (esc(r.cheque||'\u2014')+(r.bank?(' / '+esc(r.bank)):'')) : (r.mode==='Online'?((r.via?(esc(r.via)+' \u00b7 '):'')+'Ref '+esc(r.ref||'\u2014')):'\u2014');
       const intTag = r.intOnly ? ' <span class="pp" style="background:#eef2ff;color:#4338ca;">Interest</span>' : '';
       const badge = (r.status==='Cleared'?'<span class="pp ok">Cleared</span>':'<span class="pp pend">Pending</span>')+intTag;
       const tog = r.mode==='Cheque' ? `<button class="lnk" onclick="payToggle('${r.loanId}',${r.idx})">${r.status==='Cleared'?'mark pending':'mark cleared'}</button>` : '';
@@ -664,8 +665,8 @@
     }catch(e){ return ''; }
   }
   function payReceiptHTML(l, p, idx){
-    var refNo='RCP/'+(l.acno||'')+'/'+(idx+1);
-    var modeLine=esc(p.mode||'\u2014');
+    var refNo=(typeof docRcpNo==='function')?docRcpNo(l, p, idx):('RCP/'+(l.acno||'')+'/'+(idx+1));
+    var modeLine=esc(((typeof payModeText==='function')?payModeText(p):p.mode)||'\u2014');
     if(p.mode==='Cheque') modeLine+=' \u2014 Cheque No. '+esc(p.cheque||'\u2014')+(p.bank?(', '+esc(p.bank)):'');
     if(p.mode==='Online') modeLine+=' \u2014 Ref/UTR '+esc(p.ref||'\u2014');
     /* one shared calculation — the receipt used to duplicate this and got a
@@ -713,6 +714,7 @@
   }
   function printPayReceipt(loanId, idx){
     const l=loans.find(x=>x.id===loanId); if(!l||!l.payments||!l.payments[idx]){ toast('Payment entry not found'); return; }
+    try{ if(typeof docRcpIssue==='function') docRcpIssue(l, l.payments[idx]); }catch(e){}   // its own RCP/26-27/NNNN number, kept on reprint
     var html=payReceiptHTML(l, l.payments[idx], idx);
     var f=document.createElement('iframe'); f.style.position='fixed'; f.style.right='0'; f.style.bottom='0'; f.style.width='0'; f.style.height='0'; f.style.border='0'; document.body.appendChild(f);
     var doc=f.contentWindow.document; doc.open(); doc.write(html); doc.close();
@@ -1334,6 +1336,13 @@
     $('f_ref').value=l.acno||'';
     if($('f_amount')) $('f_amount').value=(Number(l.principal)||0)||'';
     if($('f_secured')) $('f_secured').value=l.secured?'yes':'no';
+    /* mode of payment: how the final payment came in (UPI / NEFT / RTGS / IMPS for online) */
+    try{
+      var _last=(l.payments||[]).filter(function(p){ return p && p.status!=='Bounced' && Number(p.amount)>0; })
+        .sort(function(a,b){ return String(b.date||'').localeCompare(String(a.date||'')); })[0];
+      var _ch=_last&&typeof payChannel==='function'?payChannel(_last):'';
+      if(_ch && $('f_mode') && [].some.call($('f_mode').options,function(o){ return o.value===_ch; })) $('f_mode').value=_ch;
+    }catch(e){}
     /* An older loan record may lack the father's name or address that a later
        loan of the same borrower carries — fill the blanks from there. */
     var _from='';
@@ -1358,7 +1367,7 @@
      "personal loan". Devanagari has no ASCII word chars, so Hindi is left untouched. */
   function loanTitle(v){ return String(v||'').replace(/\b[a-z]/g, function(c){ return c.toUpperCase(); }); }
   function _clLoan(v){ if(window._certLang!=='hi') return v; return v==='personal loan'?'व्यक्तिगत ऋण':(v==='housing loan'?'आवास ऋण':(v==='product loan'?'उत्पाद ऋण':v)); }
-  function _clMode(v){ if(window._certLang!=='hi') return v; return v==='Cash'?'नकद':(v==='Cheque'?'चेक':v); }
+  function _clMode(v){ if(window._certLang!=='hi') return v; return v==='Cash'?'नकद':(v==='Cheque'?'चेक':(v==='Online'?'ऑनलाइन':v)); }
   function _clRel(t){ if(window._certLang!=='hi') return t; return t==='son of'?'पुत्र':(t==='daughter of'?'पुत्री':(t==='wife of'?'पत्नी':t)); }
   function updateCert(){
     applyFirmToDocs();
@@ -1366,16 +1375,20 @@
     const addr=$('f_addr').value.trim(), loan=loanTitle(_clLoan($('f_loan').value)), mode=_clMode($('f_mode').value);
     const ref=$('f_ref').value.trim(), date=fmtDate($('f_date').value);
     const hi=(window._certLang==='hi');
-    $('c_ref').textContent=ref||"______"; $('c_ref2').textContent=ref||"______"; $('c_date').textContent=date||"______";
+    /* the certificate's own number (NOC/26-27/0001); the loan A/C stays in the text */
+    var certNo=''; try{ certNo=(typeof docNocCurrent==='function')?docNocCurrent().no:''; }catch(e){}
+    if(!certNo) certNo=ref;
+    $('c_ref').textContent=certNo||"______"; $('c_ref2').textContent=ref||"______"; $('c_date').textContent=date||"______";
+    if($('c_t_acno')) $('c_t_acno').textContent=ref||"—";
     $('c_name').textContent=name||dash; $('c_addr').textContent=addr||dash; $('c_loan').textContent=loan; $('c_mode').textContent=mode;
     if($('c_rel')) $('c_rel').innerHTML=relname?(", "+esc(_clRel(relt))+' <span class="fillv">'+esc(relname)+'</span>'):"";
     $('c_t_name').textContent=name||"—"; $('c_t_addr').textContent=addr||"—"; $('c_t_mode').textContent=mode;
-    $('r_ref').textContent=ref||"______"; $('r_date').textContent=date||"______";
+    $('r_ref').textContent=certNo||"______"; $('r_date').textContent=date||"______";
     $('r_name').textContent=name||dash;
     if($('r_rel')) $('r_rel').innerHTML=relname?(esc(_clRel(relt))+' <span class="fillv">'+esc(relname)+'</span>'):(esc(_clRel(relt))+" "+dash);
-    $('r_addr').textContent=addr||dash; $('r_loan').textContent=loan;
+    $('r_addr').textContent=addr||dash; $('r_loan').textContent=loan+(ref?((hi?' खाता ':' A/C ')+ref):'');
     $('r_t_name').textContent=name||"—"; $('r_t_addr').textContent=addr||"—"; $('r_t_loan').textContent=loan;
-    $('r_t_ref').textContent=ref||"—"; $('r_t_mode').textContent=mode; $('r_t_date').textContent=date||"—";
+    $('r_t_ref').textContent=certNo||"—"; $('r_t_mode').textContent=mode; $('r_t_date').textContent=date||"—";
     // Loan amount + security (shown on both the certificate and the receipt)
     var amt=Number(($('f_amount')||{}).value)||0;
     var amtTxt=amt>0?('Rs. '+amt.toLocaleString('en-IN')):dash;
@@ -1389,6 +1402,7 @@
     if($('r_secnote')) $('r_secnote').style.display=secured?'':'none';
     // papers kept for another running loan on the same property: say so, not "returned"
     try{ if(typeof secApplyNoc==='function') secApplyNoc(); }catch(e){}
+    try{ if(typeof docNocTrack==='function') docNocTrack(); }catch(e){}
   }
   window._certLang='en';
   function applyFirmToDocs(){
@@ -1417,9 +1431,9 @@
       : 'The full and final payment of the loan has been received and the loan account stands closed. The borrower has no outstanding dues against the said loan, and any charge or mortgage held by us as security stands released.';
     pc.querySelector('.sec-h').textContent = hi?'पक्षकार विवरण':'PARTY DETAILS';
     var ck=pc.querySelectorAll('table.details td.k');
-    ck[0].textContent=hi?'उधारकर्ता का नाम':'Name of Borrower'; ck[1].textContent=hi?'पता':'Address';
-    if(ck[2])ck[2].textContent=hi?'ऋण राशि':'Loan Amount'; if(ck[3])ck[3].textContent=hi?'प्रतिभूति':'Security';
-    if(ck[4])ck[4].textContent=hi?'भुगतान का माध्यम':'Mode of Payment';
+    var cl=hi?['उधारकर्ता का नाम','ऋण खाता संख्या','पता','ऋण राशि','प्रतिभूति','भुगतान का माध्यम']
+             :['Name of Borrower','Loan A/C No.','Address','Loan Amount','Security','Mode of Payment'];
+    ck.forEach(function(td,i){ if(cl[i]) td.textContent=cl[i]; });
     var csn=document.getElementById('c_secnote'); if(csn) csn.textContent=hi
       ? 'यह ऋण एक सुरक्षित / बंधक ऋण था। प्रतिभूति स्वरूप रखे गए मूल संपत्ति / बंधक कागजात एवं स्वामित्व दस्तावेज़ मुक्त कर उधारकर्ता को पूर्णतः लौटा दिए गए हैं।'
       : 'This loan was a secured / mortgaged loan. The original property / mortgage papers and title documents held as security have been released and handed back to the borrower in full.';
@@ -1433,8 +1447,8 @@
     /* receipt */
     pr.querySelector('.banner').textContent = hi?'केवल आंतरिक उपयोग हेतु — कार्यालय प्रति':'FOR INTERNAL USE ONLY — OFFICE COPY';
     pr.querySelector('.refrow').innerHTML = hi
-      ? '<div>रसीद संख्या: <span class="v" id="r_ref">______</span></div><div>दिनांक: <span class="v" id="r_date">______</span></div>'
-      : '<div>Receipt No.: <span class="v" id="r_ref">______</span></div><div>Date: <span class="v" id="r_date">______</span></div>';
+      ? '<div>संदर्भ संख्या: <span class="v" id="r_ref">______</span></div><div>दिनांक: <span class="v" id="r_date">______</span></div>'
+      : '<div>Ref. No.: <span class="v" id="r_ref">______</span></div><div>Date: <span class="v" id="r_date">______</span></div>';
     pr.querySelector('.doc-title').textContent = hi?'पावती रसीद':'ACKNOWLEDGEMENT RECEIPT';
     pr.querySelector('.doc-sub').textContent = hi?'( अदेयता प्रमाण पत्र जारी करने विषयक )':'( No Dues Certificate Issuance )';
     var rb=pr.querySelectorAll('.body-txt');
@@ -1446,8 +1460,8 @@
       : 'I confirm that the full and final payment has been made and no dues are outstanding against my account. I have no further claims against Shivam Enterprises in this regard.';
     pr.querySelector('.sec-h').textContent = hi?'ऋण विवरण':'LOAN DETAILS';
     var rk=pr.querySelectorAll('table.details td.k');
-    var rl=hi?['उधारकर्ता का नाम','पता','ऋण का प्रकार','ऋण राशि','प्रतिभूति','रसीद संख्या','भुगतान का माध्यम','प्रमाण पत्र दिनांक']
-             :['Name of Borrower','Address','Loan Type','Loan Amount','Security','Receipt No.','Mode of Payment','No Dues Cert. Date'];
+    var rl=hi?['उधारकर्ता का नाम','पता','ऋण का प्रकार','ऋण राशि','प्रतिभूति','प्रमाण पत्र संदर्भ संख्या','भुगतान का माध्यम','प्रमाण पत्र दिनांक']
+             :['Name of Borrower','Address','Loan Type','Loan Amount','Security','Certificate Ref. No.','Mode of Payment','Certificate Date'];
     rk.forEach(function(td,i){ if(rl[i]) td.textContent=rl[i]; });
     var rsn=document.getElementById('r_secnote'); if(rsn) rsn.textContent=hi
       ? 'मैं यह भी स्वीकार करता/करती हूँ कि यह एक सुरक्षित / बंधक ऋण था, तथा प्रतिभूति स्वरूप रखे गए मूल संपत्ति / बंधक कागजात एवं स्वामित्व दस्तावेज़ मुझे पूर्णतः लौटा दिए गए हैं।'
@@ -1554,7 +1568,8 @@
        Guarded on l.outstanding (the WHOLE loan repaid), not on dues to date —
        a borrower who is merely up to date still has instalments to come. */
     try { _offerCloseIfSettled(); } catch (e) {}
-    logAudit('Document Printed','No Dues / Receipt'); window._docTitleBak=document.title;
+    var _noc=null; try { if (typeof docNocIssue === 'function') _noc = docNocIssue(); } catch (e) {}
+    logAudit('Document Printed','No Dues / Receipt'+(_noc&&_noc.no?(' \u2014 '+_noc.no):'')); window._docTitleBak=document.title;
     /* f_loan is the loan TYPE, not the account number, and both documents were
        called 'Certificate' — so every download arrived under the same name.
        Name it for the document actually being printed, with the real A/C no. */

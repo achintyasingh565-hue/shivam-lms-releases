@@ -81,7 +81,9 @@
       recycle:grab('shivam_recycle_v1'), users:grab('shivam_users_v1'), watpl:grab('shivam_watpl_v1'), msgtpl:grab('shivam_msg_v1'), wacfg:wcSafe, audit:grab('shivam_audit_v1'), wahist:grab('shivam_wamsg_v1'),
       settings:collectSettings(),
       /* every tax invoice and credit note — a tax record must outlive the loan it was issued for */
-      gstlog:(typeof gstLogLoad==='function'?gstLogLoad():grab('shivam_gstlog_v1')) }, null, 2);
+      gstlog:(typeof gstLogLoad==='function'?gstLogLoad():grab('shivam_gstlog_v1')),
+      /* register of numbered documents (NOC / RCP / LTR) */
+      docreg:(typeof docRegLoad==='function'?docRegLoad():grab('shivam_docreg_v1')) }, null, 2);
   }
   /* Same payload, but as an object so the caller can add the document vault
      before stringifying. Kept separate so the auto-backup path is untouched. */

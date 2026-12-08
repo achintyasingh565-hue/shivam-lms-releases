@@ -187,7 +187,7 @@
         + '</div></div>'
         + '<div style="padding:16px 18px;">'
         + '<div style="display:flex;gap:14px;margin-bottom:12px;flex-wrap:wrap;">'
-        + '<label style="font-size:13px;color:#334155;">Ref. No. <input id="blRef" oninput="blSaveDraft()" style="border:1px solid #cbd5e1;border-radius:6px;padding:5px 8px;font-size:13px;width:150px;"></label>'
+        + '<label style="font-size:13px;color:#334155;">Ref. No. <input id="blRef" oninput="blSaveDraft()" placeholder="Given when printed" title="LTR/YY-YY/NNNN is given automatically the first time this letter is printed" style="border:1px solid #cbd5e1;border-radius:6px;padding:5px 8px;font-size:13px;width:150px;"></label>'
         + '<label style="font-size:13px;color:#334155;">Date <input id="blDate" type="date" oninput="blSaveDraft()" value="' + (typeof todayISO === 'function' ? todayISO() : '') + '" style="border:1px solid #cbd5e1;border-radius:6px;padding:5px 8px;font-size:13px;width:170px;"></label>'
         + '</div>'
         + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center;">' + toolbar + '</div>'
@@ -199,7 +199,7 @@
         + '<div style="flex:1;height:5px;background:#e2e8f0;border-radius:3px;overflow:hidden;"><div id="blBarFill" style="height:100%;width:0;background:#16a34a;transition:width .12s;"></div></div>'
         + '<div id="blBarTxt" style="font-size:11.5px;color:#64748b;white-space:nowrap;min-width:150px;text-align:right;"></div>'
         + '</div>'
-        + '<div style="font-size:11.5px;color:#94a3b8;margin-top:8px;">Type or paste your letter above (it auto-saves as a draft, so it is never lost). Choose the font and size from the toolbar. It prints on the Shivam Enterprises letterhead. Use “New” to start a fresh letter.</div>'
+        + '<div style="font-size:11.5px;color:#94a3b8;margin-top:8px;">Type or paste your letter above (it auto-saves as a draft, so it is never lost). Choose the font and size from the toolbar. It prints on the Shivam Enterprises letterhead. Use “New” to start a fresh letter. The Ref. No. (LTR/…) is given automatically when you print; a reprint keeps it, and “New” starts the next one.</div>'
         + '</div></div>';
 
       var draft = _loadDraft();
@@ -352,8 +352,21 @@
     var body = document.getElementById('blBody'); if (!body) return;
     var inner = (body.innerHTML || '').trim();
     if (!inner || inner === '<br>') { toast('Please type the letter first'); return; }
-    var ref = (document.getElementById('blRef') || {}).value || '';
+    var refEl = document.getElementById('blRef'), ref = String((refEl || {}).value || '').trim();
     var dateISO = (document.getElementById('blDate') || {}).value || '';
+    /* its own number from the letters series — LTR/26-27/0001 — kept on reprint */
+    try {
+      if (typeof docLtrIssue === 'function') {
+        var subj = String(body.innerText || body.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+        if (!ref) {
+          var _lt = docLtrIssue({ date: dateISO, key: 'bl:' + Date.now().toString(36), title: 'Letter', subject: subj });
+          ref = _lt.no; if (refEl) refEl.value = ref; _saveDraft();
+        } else if (typeof docIsLtr === 'function' && docIsLtr(ref)) {
+          var old = docRegFind(function (x) { return x.no === ref; });
+          if (old) docLtrIssue({ date: dateISO, key: old.key, title: 'Letter', subject: subj });
+        }
+      }
+    } catch (e) {}
     var date = dateISO ? ((typeof fmtDate === 'function' && fmtDate(dateISO)) ? fmtDate(dateISO) : dateISO) : _today();
     var html = _doc(inner, ref, date);
     var f = document.createElement('iframe');
@@ -361,12 +374,12 @@
     document.body.appendChild(f);
     var doc = f.contentWindow.document; doc.open(); doc.write(html); doc.close();
     var old = document.title;
-    try { document.title = 'Shivam_Enterprises_Letter'; } catch (e) {}
+    try { document.title = 'Shivam_Enterprises_Letter' + (ref ? ('_' + ref.replace(/[^A-Za-z0-9-]+/g, '-')) : ''); } catch (e) {}
     setTimeout(function () {
       try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) {}
       setTimeout(function () { f.remove(); try { document.title = old; } catch (e) {} }, 1500);
     }, 350);
-    try { logAudit('Letterhead Letter Printed', ''); } catch (e) {}
+    try { logAudit('Letterhead Letter Printed', ref); } catch (e) {}
   };
 
   window.waBlankLetter = function () {
