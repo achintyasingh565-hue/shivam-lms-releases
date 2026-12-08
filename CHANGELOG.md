@@ -9,6 +9,38 @@ charged, and the instalment itself moves forward, extending the schedule.
 
 ---
 
+## 2.40.0
+
+**A borrower's details stay the same on all his loans.**
+- Saving a loan copies the borrower's personal details — father's/husband's
+  name, address, date of birth, residence, occupation, designation, office
+  address, identity documents — to his other loans, closed ones included.
+- Blanks on the other loans are filled automatically. A different value is
+  changed only after you agree (one prompt listing what would change) — an old
+  agreement may rightly show the address of that time. A blank never erases.
+- Guarantor, co-applicant, property, loan terms and payments are never copied.
+- Same customer = same name (Mr./Mrs./Shri ignored) and same phone. A record
+  without a phone only receives blanks, and only when no other person in the
+  book has that name; it never passes its details on.
+- Once, about 15 seconds after the first start of this version, the blanks in
+  older records are filled the same way across the whole book (nothing is
+  overwritten; a restore point is taken first; the audit log says what was
+  filled).
+
+---
+
+## 2.39.1
+
+No Dues Certificate fixes (seen on A/C 16272):
+- "Property papers" now offers every other RUNNING loan of the borrower
+  ("Retained for A/C …"), not only loans whose record is marked Secured — a
+  borrower's second loan saved as Unsecured left only "Returned" to choose.
+- A loan record without the father's name or address (older entries) now
+  takes them from the same borrower's other loan when the NOC is filled in;
+  the message says which loan they came from.
+
+---
+
 ## 2.39.0
 
 **One property securing more than one loan — No Dues Certificate wording.**

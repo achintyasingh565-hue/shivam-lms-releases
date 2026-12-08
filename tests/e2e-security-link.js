@@ -71,8 +71,15 @@ chk('unsecured: control hidden, wording untouched', [W.E.f_papersWrap.style.disp
 W.E.f_secured.value = 'yes'; W.window._certLang = 'hi'; W.secApplyNoc();
 chk('Hindi wording', /सुरक्षित रखे गए हैं/.test(W.E.c_secnote.innerHTML) && /खाता SE-2627-0012/.test(W.E.r_secnote.innerHTML), true);
 
+// ---- the other running loan is offered even when its record is not marked secured
+book = [L({ id: 'A', acno: '16272', secured: false }), L({ id: 'B', acno: 'SE-2627-0007', secured: false }), L({ id: 'C', acno: '16244', status: 'Closed' })];
+W = world(book); W.secPapersRender(book[0]);
+chk('borrower\'s other running loan offered (closed ones are not)', W.E.f_papers.opts, ['', 'B']);
+chk('  default stays "Returned" when nothing links the property', W.E.f_papers.value, '');
+
 // ---- wiring
 const cert = rd('08-certificate.js');
+chk('blank father\'s name / address filled from the same borrower\'s other loan', /if\(!l\.relname \|\| !l\.addr\)/.test(cert) && /custKeyOf\(o\)===_k/.test(cert), true);
 chk('NOC refreshes the papers choice on load and applies it on every update', /secPapersRender\(l\)/.test(cert) && /secApplyNoc\(\)/.test(cert) && /secNocReset\(\)/.test(cert), true);
 chk('loan saves its "same property" link', /propSameAs: \(\(\$\('m_propsame'\)/.test(rd('07-loans-crud.js')), true);
 const tpl = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.template.html'), 'utf8'), view = fs.readFileSync(path.join(__dirname, '..', 'src', 'views', 'certificates.html'), 'utf8');

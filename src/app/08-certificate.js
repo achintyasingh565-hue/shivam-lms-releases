@@ -1334,9 +1334,23 @@
     $('f_ref').value=l.acno||'';
     if($('f_amount')) $('f_amount').value=(Number(l.principal)||0)||'';
     if($('f_secured')) $('f_secured').value=l.secured?'yes':'no';
+    /* An older loan record may lack the father's name or address that a later
+       loan of the same borrower carries — fill the blanks from there. */
+    var _from='';
+    try{
+      if(!l.relname || !l.addr){
+        var _k=(typeof custKeyOf==='function')?custKeyOf(l):'';
+        var _sib=_k?loans.filter(function(o){ return o && o.id!==l.id && custKeyOf(o)===_k && (o.relname||o.addr); })
+                      .sort(function(a,b){ return String(b.disb||b.createdAt||'').localeCompare(String(a.disb||a.createdAt||'')); })[0]:null;
+        if(_sib){
+          if(!l.relname && _sib.relname){ $('f_relname').value=_sib.relname; $('f_reltype').value=_sib.reltype||'son of'; _from=_sib.acno||''; }
+          if(!l.addr && _sib.addr){ $('f_addr').value=_sib.addr; _from=_sib.acno||''; }
+        }
+      }
+    }catch(e){}
     try{ if(typeof secPapersRender==='function') secPapersRender(l); }catch(e){}
     updateCert();
-    toast('Details loaded from '+l.name);
+    toast('Details loaded from '+l.name+(_from?(' \u2014 father\u2019s name / address taken from loan '+_from):''), _from?6000:undefined);
   }
   function certFromLoan(id){ go('cert'); refreshLoanDropdown(); $('loadLoan').value=id; loadFromLoan(); }
   function loanCap(v){ return v?v.charAt(0).toUpperCase()+v.slice(1):''; }

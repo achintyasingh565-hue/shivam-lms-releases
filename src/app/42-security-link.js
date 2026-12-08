@@ -42,11 +42,13 @@
     window.secPapersRender = function (l) {
       var sel = _el('f_papers'); if (!sel) return;
       var linked = l ? secLinkedRunning(l, loans) : [];
-      var mine = l ? (loans || []).filter(function (o) { return o && o.id !== l.id && _running(o) && o.secured && _key(o) === _key(l) && linked.indexOf(o) < 0; }) : [];
+      /* every other running loan of this borrower can be the one the papers are
+         kept for — the other loan's record is not always marked "secured" */
+      var mine = l ? (loans || []).filter(function (o) { return o && o.id !== l.id && _running(o) && _key(o) === _key(l) && linked.indexOf(o) < 0; }) : [];
       var opt = function (o, tag) { return '<option value="' + _e(o.id) + '">Retained for A/C ' + _e(o.acno || '') + (tag ? (' — ' + tag) : '') + '</option>'; };
       sel.innerHTML = '<option value="">Returned to the borrower</option>'
         + linked.map(function (o) { return opt(o, 'same property'); }).join('')
-        + mine.map(function (o) { return opt(o, 'other secured loan'); }).join('');
+        + mine.map(function (o) { return opt(o, 'other running loan'); }).join('');
       sel.value = linked.length ? linked[0].id : '';
       var h = _el('f_papersHint');
       if (h) h.textContent = linked.length ? ('Found in your records: the same property secures running loan ' + (linked[0].acno || '') + '.') : '';
