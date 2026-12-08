@@ -39,6 +39,10 @@
                 <select id="f_secured" onchange="updateCert()"><option value="no">Unsecured</option><option value="yes">Secured / Mortgaged</option></select>
               </div>
             </div>
+            <div class="fg" id="f_papersWrap" style="display:none;"><label>Property papers</label>
+              <select id="f_papers" onchange="updateCert()"><option value="">Returned to the borrower</option></select>
+              <div id="f_papersHint" class="ph-sub" style="font-size:11.5px;margin-top:3px;color:var(--muted,#667085);"></div>
+            </div>
             <div style="display:flex; gap:10px; margin-top:16px; flex-wrap:wrap;">
               <button class="btn btn-ghost" onclick="openDocPreview()">👁 Preview</button>
               <button class="btn btn-primary" style="flex:1;" onclick="printCert()">🖨 Print</button>

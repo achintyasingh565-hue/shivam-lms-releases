@@ -1334,6 +1334,7 @@
     $('f_ref').value=l.acno||'';
     if($('f_amount')) $('f_amount').value=(Number(l.principal)||0)||'';
     if($('f_secured')) $('f_secured').value=l.secured?'yes':'no';
+    try{ if(typeof secPapersRender==='function') secPapersRender(l); }catch(e){}
     updateCert();
     toast('Details loaded from '+l.name);
   }
@@ -1372,6 +1373,8 @@
     if($('r_t_secured')) $('r_t_secured').textContent=secTxt;
     if($('c_secnote')) $('c_secnote').style.display=secured?'':'none';
     if($('r_secnote')) $('r_secnote').style.display=secured?'':'none';
+    // papers kept for another running loan on the same property: say so, not "returned"
+    try{ if(typeof secApplyNoc==='function') secApplyNoc(); }catch(e){}
   }
   window._certLang='en';
   function applyFirmToDocs(){
@@ -1384,6 +1387,7 @@
     }catch(e){}
   }
   function applyCertLang(){
+    try{ if(typeof secNocReset==='function') secNocReset(); }catch(e){}
     const hi=(window._certLang==='hi');
     const pc=$('pageCert'), pr=$('pageRcpt'); if(!pc||!pr) return;
     /* certificate */

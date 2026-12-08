@@ -9,6 +9,27 @@ charged, and the instalment itself moves forward, extending the schedule.
 
 ---
 
+## 2.39.0
+
+**One property securing more than one loan — No Dues Certificate wording.**
+When a borrower's property secures two loans and one closes, the papers stay
+with you for the loan still running. The NOC and the acknowledgement now say
+exactly that instead of "papers returned" (or having to mark it unsecured):
+- NOC: "…The original property / title documents are retained by Shivam
+  Enterprises as security for the borrower's other running loan A/C …, and
+  will be returned on full repayment of that loan." The "mortgage released"
+  sentence is left out; the Security row says "papers retained for A/C …".
+- Acknowledgement: the borrower agrees the papers continue to be held for that
+  loan. English and Hindi.
+- The running loan is found from your records: a "Same property as loan"
+  link on the Property tab (choosing it can copy the property details), or the
+  same borrower with another running secured loan on the same property.
+- NOC screen: "Property papers — Returned to the borrower / Retained for A/C …",
+  pre-set from the records and changeable. When the last loan on the property
+  closes, the normal "papers returned" wording prints.
+
+---
+
 ## 2.38.1
 
 **Bank import never overrides what is already in the app.**
