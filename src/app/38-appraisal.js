@@ -43,6 +43,7 @@
       itrHaircut: [60, 70, 75],         // % of business ITR income counted
       ageMax: { salaried: 60, self: 65, secured: 70 },   // age when the loan ends
       ageMin: 21,
+      cardPct: 5,                       // credit-card outstanding: 5% counted as a monthly obligation
       round: 5000,
       ioAssessMonths: 24
     };
@@ -102,7 +103,13 @@
       var flag = function (lvl, text) { res.flags.push({ lvl: lvl, text: text }); };
 
       var self = inp.occ === 'self';
-      var S = _pos(inp.salary), C = _pos(inp.credits), abb = _pos(inp.abb), emis = _pos(inp.emis);
+      var S = _pos(inp.salary), C = _pos(inp.credits), abb = _pos(inp.abb);
+      var cardObl = Math.round(_pos(inp.cardOut) * P.cardPct / 100);
+      var emis = _pos(inp.emis) + cardObl;                 // every monthly obligation, cards included
+      var checks = Array.isArray(inp.docChecks) ? inp.docChecks : [];
+      var verified = checks.filter(function (x) { return x && x.lvl === 'ok'; }).length;
+      var mismatch = checks.filter(function (x) { return x && x.lvl === 'bad'; }).length;
+      var tamper = !!inp.tamper, gamble = Math.max(0, Math.round(_n(inp.gambling))), lowDays = Math.max(0, Math.round(_n(inp.lowDays)));
       var itr = [_pos(inp.itr1), _pos(inp.itr2)].filter(function (x) { return x > 0; });
       var Im = itr.length ? itr.reduce(function (a, x) { return a + x; }, 0) / itr.length / 12 : 0;
       var b = Math.max(0, Math.round(_n(inp.bounces)));
@@ -141,7 +148,10 @@
         } else { inc = C * [0.4, 0.5, 0.6][t]; basis = 'credits'; }
         var foir = apprFoir(inc, self, t, P);
         var emiF = Math.max(0, inc * foir / 100 - emis);
-        var emiB = abb ? abb / P.abbCover[t] : Infinity;
+        /* average-balance cover limits a business borrower (banking surrogate) or
+           anyone whose income rests on bank credits alone; for a salaried
+           borrower banks go by FOIR and use the balance only as a conduct signal */
+        var emiB = (abb && (self || basis === 'credits')) ? abb / P.abbCover[t] : Infinity;
         var emiCap = Math.min(emiF, emiB) * riskMult;
         var p = emiCap / per, limitBy = emiB < emiF ? 'balance' : 'income';
         var capMult = propOk ? Infinity : inc * mult[t];
@@ -155,19 +165,23 @@
       res.tiers[1].principal = Math.max(res.tiers[1].principal, res.tiers[0].principal);
       res.tiers[2].principal = Math.max(res.tiers[2].principal, res.tiers[1].principal);
       res.tiers.forEach(function (x) { x.emi = Math.round(io ? x.principal * r : x.principal * per); });
-      res.riskMult = riskMult; res.per = per; res.interestOnly = io; res.secured = propOk;
+      res.riskMult = riskMult; res.per = per; res.interestOnly = io; res.secured = propOk; res.cardObl = cardObl;
 
-      /* ---- risk score (points out of 100) ---- */
+      /* ---- risk score (points out of 100), the way a bank scorecard weighs it ---- */
       var mid = res.tiers[1], pts = 0, parts = [];
       var add = function (k, v, max) { pts += v; parts.push({ k: k, v: v, max: max }); };
-      add('Credit bureau', inp.overdue ? 0 : score === null ? (ntc ? 12 : 10) : score >= 750 ? 25 : score >= 700 ? 20 : score >= 650 ? 12 : score >= 600 ? 5 : 0, 25);
-      add('Cheque / ECS returns', [20, 14, 8, 0][Math.min(b, 3)], 20);
-      var obl = mid.income ? emis / mid.income : 1;
-      add('Existing obligations', obl <= 0.10 ? 20 : obl <= 0.25 ? 15 : obl <= 0.40 ? 8 : 0, 20);
-      var cover = (abb && mid.emi) ? abb / mid.emi : null;
-      add('Bank balance cover', !abb ? 5 : !mid.emi ? 0 : cover >= 2 ? 15 : cover >= 1.5 ? 11 : cover >= 1 ? 6 : 0, 15);
+      var foirAfter = mid.income ? (emis + mid.emi) / mid.income : 1;
+      add('Repayment capacity (all EMIs ' + Math.round(foirAfter * 100) + '% of income)', foirAfter <= 0.35 ? 20 : foirAfter <= 0.45 ? 16 : foirAfter <= 0.55 ? 11 : foirAfter <= 0.65 ? 5 : 0, 20);
+      add('Credit bureau', inp.overdue ? 0 : score === null ? (ntc ? 10 : 8) : score >= 750 ? 20 : score >= 700 ? 16 : score >= 650 ? 9 : score >= 600 ? 4 : 0, 20);
+      var conduct = [10, 6, 3, 0][Math.min(b, 3)] + (lowDays >= 15 ? 0 : lowDays >= 8 ? 2 : lowDays >= 3 ? 4 : 5) - Math.min(5, gamble * 2);
+      add('Banking conduct (returns, low balance)', Math.max(0, conduct), 15);
+      var ver = Math.min(8, verified * 3) - Math.min(8, mismatch * 4);
+      var regular = self ? (_pos(inp.itr2) ? 7 : _pos(inp.itr1) ? 4 : 0) : (_n(inp.salaryMonths) >= 6 ? 7 : _n(inp.salaryMonths) >= 3 ? 5 : S ? 3 : 0);
+      add('Income proof and regularity', Math.max(0, ver + regular), 15);
       var vin = (inp.vintage === '' || inp.vintage == null) ? null : _pos(inp.vintage);
       add('Job / business stability', vin === null ? 4 : vin >= 3 ? 10 : vin >= (self ? 2 : 1) ? 6 : 0, 10);
+      var obl = mid.income ? emis / mid.income : 1;
+      add('Existing borrowing', obl <= 0.10 ? 10 : obl <= 0.25 ? 7 : obl <= 0.40 ? 3 : 0, 10);
       add('Security', propOk ? 10 : 0, 10);
       var pastAdj = (past.closed > 0 && past.bounces === 0 ? 5 : 0) - Math.min(15, past.bounces * 5) - (past.lateFees > 3 ? 5 : 0) - (past.inArrears ? 10 : 0);
       if (past.loans) add('Record with us', pastAdj, 5);
@@ -182,6 +196,9 @@
       if (age !== null && age > ageLimit) res.knockouts.push('Borrower will be ' + age + ' when the loan ends; banks lend up to ' + ageLimit + (propOk ? ' against property' : (self ? ' for business owners' : ' for salaried borrowers')));
       if (ageNow !== null && ageNow < P.ageMin) res.knockouts.push('Borrower is under ' + P.ageMin);
       if (!mid.principal) res.knockouts.push('No repayment capacity left after existing EMIs');
+      if (tamper) res.knockouts.push('Bank statement does not add up — it may have been edited');
+      if (gamble >= 3) res.knockouts.push(gamble + ' payments to betting / gaming apps in the bank statement');
+      if (checks.some(function (x) { return x && x.lvl === 'bad' && /PAN/.test(x.text); })) res.knockouts.push('Different PAN numbers on the papers');
       res.grade = res.knockouts.length ? 'D' : res.score >= 75 ? 'A' : res.score >= 60 ? 'B' : res.score >= 45 ? 'C' : 'D';
       res.recTier = (res.grade === 'A' || res.grade === 'B') ? 1 : res.grade === 'C' ? 0 : -1;
       res.recommended = res.recTier >= 0 ? res.tiers[res.recTier].principal : 0;
@@ -189,6 +206,9 @@
       /* ---- observations, most serious first ---- */
       res.knockouts.forEach(function (k) { flag('bad', k + '.'); });
       (inp.docFlags || []).forEach(function (f) { if (f && f.text) flag(f.lvl || 'info', f.text); });
+      checks.forEach(function (f) { if (f && f.text && f.lvl !== 'ok') flag(f.lvl || 'info', f.text); });
+      if (cardObl) flag('info', 'Credit cards: 5% of ₹' + Math.round(_pos(inp.cardOut)).toLocaleString('en-IN') + ' outstanding (' + inrA(cardObl) + ') counted as an EMI.');
+      if (_pos(inp.variable)) flag('info', 'Bonus / variable pay of about ' + inrA(_pos(inp.variable)) + ' a month was not counted — only fixed salary is.');
       if (b >= 3) flag('bad', b + ' cheque / ECS returns in 6 months. Amounts halved; take a guarantor and post-dated cheques, or decline.');
       else if (b) flag('warn', b + ' cheque / ECS return' + (b > 1 ? 's' : '') + ' in 6 months. Amounts reduced ' + Math.round((1 - bouncePen) * 100) + '%.');
       if (inp.overdue) flag('bad', 'Credit report shows an overdue, settled or written-off loan. Amounts halved.');
@@ -197,7 +217,7 @@
       if (secured && !inp.titleOk) flag('bad', 'Property title not verified. Property was not counted until the chain of title is checked.');
       if (past.inArrears) flag('bad', 'Behind on a current loan with you.');
       if (S && Im && Math.abs(Im - S) / Math.max(Im, S) > 0.3) flag('warn', 'ITR income and salary differ by more than 30%. Ask why before relying on either.');
-      var decl = Math.max(S, Im);
+      var decl = Math.max(S + _pos(inp.variable), Im);   // bonus reaches the bank too
       if (C && decl && C > decl * 1.5) flag('warn', 'Bank credits are well above declared income. Check for cash deposits, transfers between own accounts or loan money routed in.');
       if (C && decl && decl > C * 1.2) flag('warn', 'Declared income is higher than what reaches the bank. Only the banked amount is counted.');
       if (!S && !Im) flag('warn', 'No income proof. Amounts are based on bank credits alone.');
@@ -212,6 +232,7 @@
       if (!abb) flag('info', 'Average bank balance not entered. The balance-cover check was skipped.');
       if (io) flag('info', 'Interest-only loan: assessed as if repaid over ' + P.ioAssessMonths + ' months.');
       if (past.closed && !past.bounces && !past.inArrears) flag('ok', past.closed + ' loan' + (past.closed > 1 ? 's' : '') + ' with you closed without a bounce.');
+      checks.forEach(function (f) { if (f && f.text && f.lvl === 'ok') flag('ok', f.text); });
       res.ok = true;
       return res;
     }
@@ -229,8 +250,22 @@
       D: { t: 'High risk', d: 'Decline, or lend only against fully verified security.' }
     };
     var DOC_CATS = ['Salary Slip', 'ITR', 'Bank Statement', 'Property Document'];
-    var KIND_CAT = { bank: 'Bank Statement', itr: 'ITR', salary: 'Salary Slip' };
-    var KIND_NAME = { bank: 'Bank statement', itr: 'ITR', salary: 'Salary slip', scanned: 'Scanned copy', unknown: 'Not recognised', error: 'Not read' };
+    var KIND_CAT = { bank: 'Bank Statement', itr: 'ITR', salary: 'Salary Slip', form16: 'ITR' };
+    var KIND_NAME = { bank: 'Bank statement', itr: 'ITR', salary: 'Salary slip', form16: 'Form 16', scanned: 'Scanned copy', unknown: 'Not recognised', error: 'Not read' };
+    var MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    function _ymName(ym) { var m = /^(\d{4})-(\d{2})/.exec(String(ym || '')); return m ? (MON3[+m[2] - 1] + ' ' + m[1].slice(2)) : ''; }
+    function _dmy(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? (p[2] + '-' + p[1] + '-' + p[0].slice(2)) : ''; }
+    /* one line per paper: what it is, and what was read from it (kept with the appraisal for the memo) */
+    function _docLine(r) {
+      var d = r && r.data; if (!d) return null;
+      var m = function (v) { return '₹' + Math.round(v || 0).toLocaleString('en-IN'); };
+      if (r.kind === 'bank') return { t: 'Bank statement', c: 'Bank statement — ' + (d.bank || 'bank') + ', ' + _dmy(d.from) + ' to ' + _dmy(d.to), d: (d.bank || 'Bank') + ' · ' + _dmy(d.from) + ' to ' + _dmy(d.to) + ' · ' + (d.txns ? d.txns.length : 0) + ' entries'
+        + (d.breaks === 0 && (d.checked || 0) > 20 ? (d.totalsOk || d.closingOk ? ' · adds up, matches printed totals' : ' · adds up line by line') : (d.breaks ? ' · does NOT add up on ' + d.breaks + ' lines' : '')) };
+      if (r.kind === 'salary') return { t: 'Salary slip ' + _ymName(d.month), c: 'Salary slip — ' + _ymName(d.month), d: 'net ' + m(d.net) + (d.variable ? ' · bonus ' + m(d.variable) + ' taken out → fixed ' + m(d.fixedNet) : '') + (d.employer ? ' · ' + d.employer : '') };
+      if (r.kind === 'form16') return { t: 'Form 16 Part ' + (d.part || '?'), c: 'Form 16 Part ' + (d.part || '?') + ' — AY ' + (d.ay || ''), d: 'AY ' + (d.ay || '—') + (d.employer ? ' · ' + d.employer : '') + ' · salary ' + m(d.gross) + (d.pan ? ' · PAN ' + d.pan : '') };
+      if (r.kind === 'itr') return { t: (d.form || 'ITR') + (d.computation ? ' (computation)' : ''), c: (d.computation ? 'Computation of income' : 'Income tax return' + (d.form ? ' (' + d.form + ')' : '')) + ' — AY ' + (d.ay || ''), d: 'AY ' + (d.ay || '—') + ' · total income ' + m(d.income) + (d.business ? ' · business ' + m(d.business) : '') + (d.turnover ? ' · turnover ' + m(d.turnover) : '') + ' · tax ' + m(d.tax) };
+      return null;
+    }
     var _e = function (s) { return (typeof esc === 'function') ? esc(s) : String(s == null ? '' : s); };
     var _el = function (id) { return document.getElementById(id); };
     var _last = null, _st = null;
@@ -313,8 +348,8 @@
     }
     function _custKey(f) { try { return (typeof custKeyOf === 'function' && f.name) ? custKeyOf({ name: f.name, phone: f.phone }) : ''; } catch (e) { return ''; } }
 
-    var FIELDS = ['salary', 'itr1', 'itr2', 'vintage', 'credits', 'abb', 'minBal', 'emis', 'bounces', 'score', 'propValue'];
-    var FID = { salary: 'ap_sal', itr1: 'ap_itr1', itr2: 'ap_itr2', vintage: 'ap_vin', credits: 'ap_cr', abb: 'ap_abb', minBal: 'ap_minbal', emis: 'ap_emis', bounces: 'ap_bnc', score: 'ap_score', propValue: 'ap_pv' };
+    var FIELDS = ['salary', 'itr1', 'itr2', 'vintage', 'credits', 'abb', 'minBal', 'emis', 'bounces', 'score', 'propValue', 'cardOut'];
+    var FID = { salary: 'ap_sal', itr1: 'ap_itr1', itr2: 'ap_itr2', vintage: 'ap_vin', credits: 'ap_cr', abb: 'ap_abb', minBal: 'ap_minbal', emis: 'ap_emis', bounces: 'ap_bnc', score: 'ap_score', propValue: 'ap_pv', cardOut: 'ap_card' };
     function _grab() {   // DOM -> state (so re-rendering the form loses nothing)
       if (!_st) return;
       FIELDS.forEach(function (k) { var el = _el(FID[k]); if (el) _st[k] = el.value; });
@@ -331,7 +366,9 @@
         score: s.score, overdue: !!s.overdue,
         secured: f.secured, propValue: s.propValue, propType: s.propType || 'residential', titleOk: !!s.titleOk,
         rate: f.rate, tenure: f.tenure, interestOnly: f.interestOnly, dob: f.dob, disb: f.disb,
-        docFlags: s.docFlags || []
+        docFlags: s.docFlags || [], docChecks: s.checks || [], cardOut: s.cardOut,
+        variable: s.variable, tamper: !!(s.meta && s.meta.tamper), gambling: (s.meta && s.meta.gambling) || 0,
+        lowDays: (s.meta && s.meta.lowDays) || 0, salaryMonths: (s.meta && s.meta.salaryMonths) || 0
       };
     }
 
@@ -344,21 +381,24 @@
     function _leftHTML() {
       var f = _formLoan(), self = _st.occ === 'self';
       var reads = _st.reads || [], found = _st.found || [];
-      var readBox = '<div class="ap-read"><div class="ap-read-t"><div><b>Read the papers</b><span>Bank statements, ITR-V and salary slips downloaded as PDF are read on this computer</span></div>'
+      var readBox = '<div class="ap-read"><div class="ap-read-t"><div><b>Read the papers</b><span>Bank statements, salary slips, Form 16 and ITRs (PDF) — read on this computer</span></div>'
         + '<input type="file" id="ap_rfile" accept=".pdf,application/pdf,image/*" multiple style="display:none" onchange="apprReadFiles(this)">'
         + '<button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById(\'ap_rfile\').click()">' + (reads.length ? 'Add more' : 'Choose files') + '</button></div>'
         + (reads.length ? ('<div class="ap-files">' + reads.map(function (r) {
             var ok = r.data && r.kind !== 'scanned' && r.kind !== 'unknown' && r.kind !== 'error';
             var sub = '';
-            if (r.kind === 'bank' && r.data) sub = (r.data.bank || '') + (r.data.months ? (' · ' + r.data.months + ' months') : '');
-            else if (r.kind === 'itr' && r.data) sub = r.data.ay ? ('AY ' + r.data.ay) : '';
-            else if (r.kind === 'salary' && r.data) sub = r.data.month || '';
+            if (r.kind === 'bank' && r.data) sub = (r.data.bank || '') + (r.data.months ? (' · ' + r.data.months + ' months') : '') + (r.data.breaks === 0 && r.data.checked > 20 ? ' · adds up' : '');
+            else if (r.kind === 'itr' && r.data) sub = (r.data.form ? r.data.form + ' · ' : '') + (r.data.ay ? ('AY ' + r.data.ay) : '');
+            else if (r.kind === 'salary' && r.data) sub = _ymName(r.data.month) + (r.data.variable ? ' · bonus taken out' : '');
+            else if (r.kind === 'form16' && r.data) sub = 'Part ' + (r.data.part || '?') + (r.data.ay ? (' · AY ' + r.data.ay) : '');
             else sub = (r.warnings && r.warnings[0] && r.warnings[0].text) || '';
             return '<div class="ap-file"><i class="' + (r.pending ? 'no' : ok ? 'ok' : r.kind === 'error' ? 'bad' : 'no') + '">' + (r.pending ? '…' : ok ? '✓' : '–') + '</i><span>'
               + _e(r.pending ? 'Reading ' + r.name : (KIND_NAME[r.kind] || 'Document') + ' — ' + r.name) + (sub && !r.pending ? (' <small>' + _e(sub) + '</small>') : '') + '</span></div>';
           }).join('') + '</div>') : '')
         + (found.length ? ('<div class="ap-found">' + found.map(function (x, i) {
-            return '<label class="ap-fr"><input type="checkbox" id="ap_fd' + i + '" checked><span>' + _e(x.label) + ' <small>' + _e(x.src) + '</small></span><b>' + (x.key === 'bounces' ? x.value : inrA(x.value)) + '</b></label>';
+            var val = (x.key === 'bounces' || x.key === 'vintage') ? x.value : inrA(x.value);
+            if (x.info) return '<div class="ap-fr"><span style="width:15px;flex:none"></span><span>' + _e(x.label) + ' <small>' + _e(x.src) + ' · for comparison</small></span><b>' + val + '</b></div>';
+            return '<label class="ap-fr"><input type="checkbox" id="ap_fd' + i + '" checked><span>' + _e(x.label) + ' <small>' + _e(x.src) + '</small></span><b>' + val + '</b></label>';
           }).join('') + '<div style="text-align:right;margin-top:6px"><button type="button" class="btn btn-primary btn-sm" onclick="apprUseFound()">Fill these figures</button></div></div>') : '')
         + '</div>';
       var seg = '<div class="ap-seg" role="group" aria-label="Occupation"><button type="button" class="' + (self ? '' : 'on') + '" onclick="apprOcc(\'salaried\')">Salaried</button>'
@@ -379,6 +419,7 @@
         + _field('credits', 'Average credits per month (₹)')
         + _field('minBal', 'Lowest balance near EMI date (₹)')
         + _field('vintage', 'Years in ' + (self ? 'business' : 'job'), { step: '0.5' })
+        + _field('cardOut', 'Credit-card outstanding (₹)', { ph: '5% counted as EMI' })
         + '</div><label class="ap-chk"><input type="checkbox" id="ap_od" onchange="apprRecalc()"' + (_st.overdue ? ' checked' : '') + '> Credit report shows an overdue, settled or written-off account</label></details>';
       var docs = '<div class="ap-docs" id="ap_docs">' + DOC_CATS.map(function (c) { return '<span>' + c + '</span>'; }).join('') + '</div>';
       return readBox + seg + grid + more + docs;
@@ -395,7 +436,8 @@
               propType: p.propType || 'residential', titleOk: !!p.titleOk, overdue: !!p.overdue, reads: [], found: [], filled: {}, docFlags: [] };
       FIELDS.forEach(function (k) { if (p[k] != null && p[k] !== '') _st[k] = p[k]; });
       if ((_st.propValue == null || _st.propValue === '') && f.propvalue) _st.propValue = f.propvalue;
-      if (p.itr2 || p.credits || p.minBal || p.vintage || p.overdue || (p.occ !== 'self' && p.itr1)) _st.moreOpen = true;
+      if (p.itr2 || p.credits || p.minBal || p.vintage || p.overdue || p.cardOut || (p.occ !== 'self' && p.itr1)) _st.moreOpen = true;
+      if (prev) { _st.checks = prev.checks || []; _st.meta = prev.meta || null; _st.docs = prev.docs || []; _st.banking = prev.banking || null; _st.variable = p.variable; }
       var ov = _el('apprOverlay');
       if (!ov) { ov = document.createElement('div'); ov.id = 'apprOverlay'; ov.className = 'overlay'; document.body.appendChild(ov); }
       var terms = f.interestOnly ? ('Interest-only · ' + (f.rate || 0) + '% a month') : ('Flat ' + (f.rate || 0) + '% a month · ' + (f.tenure || 0) + ' months');
@@ -403,7 +445,7 @@
         + '<div class="modal-head"><h3>Credit appraisal</h3><span class="ap-head-sub">' + _e(f.name) + ' · ' + _e(terms) + '</span>'
         + '<button class="x" aria-label="Close" onclick="apprClose()">✕</button></div>'
         + '<div class="ap-body"><div class="ap-in" id="ap_in"></div><div class="ap-out" id="ap_out"></div></div>'
-        + '<div class="modal-foot"><button type="button" class="lnk ap-foot-l" onclick="apprPrint()">Print memo</button>'
+        + '<div class="modal-foot"><span class="ap-foot-l"><button type="button" class="lnk" onclick="apprPrint()">Print memo</button> &nbsp;·&nbsp; <button type="button" class="lnk" onclick="apprCustLetter()">Letter to customer</button></span>'
         + '<button class="btn btn-ghost" onclick="apprClose()">Cancel</button>'
         + '<button class="btn btn-primary" id="ap_apply" onclick="apprKeep()">Use amount</button></div></div>';
       ov.classList.add('show');
@@ -492,10 +534,23 @@
       });
       chain.then(function () {
         input.value = '';
-        _st.found = (typeof drCombine === 'function') ? drCombine(_st.reads) : [];
+        _st.found = (typeof drCombine === 'function') ? drCombine(_st.reads, { today: today, borrower: f.name }) : [];
+        _st.checks = _st.found.checks || [];
         var seen = {};
         _st.docFlags = [];
         _st.reads.forEach(function (r) { (r.data && r.data.warnings || []).forEach(function (w) { if (!seen[w.text]) { seen[w.text] = 1; _st.docFlags.push(w); } }); });
+        _st.docs = _st.reads.map(_docLine).filter(Boolean);
+        /* the statement with the most months drives the banking analysis */
+        var bk = _st.reads.filter(function (r) { return r.kind === 'bank' && r.data && r.data.txns && r.data.txns.length; })
+          .sort(function (a, c) { return (c.data.months || 0) - (a.data.months || 0); })[0];
+        if (bk) {
+          var d = bk.data;
+          _st.meta = { tamper: d.totalsOk === false || d.closingOk === false || (d.totalsOk == null && d.closingOk == null && d.breaks > 0 && d.breaks <= 3 && d.checked >= 20),
+                       gambling: d.gambling || 0, lowDays: d.lowDays || 0, salaryMonths: d.salaryMonths || 0 };
+          _st.banking = { bank: d.bank, from: d.from, to: d.to, abb: d.abb, adb: d.adb, emis: d.emis || [], cardPayAvg: d.cardPayAvg || 0,
+                          monthly: (d.monthly || []).map(function (x) { return { ym: x.ym, credits: x.credits, salary: x.salary, debits: x.debits, emi: x.emi, card: x.card, minBal: x.minBal, avgBal: x.avgBal, lowDays: x.lowDays, returns: x.returns }; }) };
+        }
+        var sv = _st.found.find(function (x) { return x.key === 'salary'; }); if (sv && sv.variable) _st.variable = sv.variable;
         _renderLeft();
         window.apprRecalc();
         if (!_st.found.length) toast('No figures could be read — type them in');
@@ -506,6 +561,7 @@
       _grab();
       var n = 0; _st.filled = {};
       _st.found.forEach(function (x, i) {
+        if (x.info) return;
         var box = _el('ap_fd' + i); if (box && !box.checked) return;
         _st[x.key] = x.value; _st.filled[x.key] = 1; n++;
       });
@@ -521,7 +577,11 @@
       return {
         at: new Date().toISOString(), by: (typeof currentUser !== 'undefined' && currentUser && (currentUser.name || currentUser.user)) || '',
         inputs: { occ: i.occ, salary: i.salary, itr1: i.itr1, itr2: i.itr2, vintage: i.vintage, credits: i.credits, abb: i.abb, minBal: i.minBal,
-                  emis: i.emis, bounces: i.bounces, score: i.score, overdue: i.overdue, propValue: i.propValue, propType: i.propType, titleOk: i.titleOk },
+                  emis: i.emis, bounces: i.bounces, score: i.score, overdue: i.overdue, propValue: i.propValue, propType: i.propType, titleOk: i.titleOk,
+                  cardOut: i.cardOut, variable: i.variable },
+        docs: (_st && _st.docs) || [], checks: ((_st && _st.checks) || []).map(function (c) { return { lvl: c.lvl, text: c.text }; }),
+        meta: (_st && _st.meta) || null, banking: (_st && _st.banking) || null,
+        scoreParts: r.scoreParts, cardObl: r.cardObl || 0,
         terms: { rate: i.rate, tenure: i.tenure, interestOnly: i.interestOnly, secured: i.secured },
         policy: { foir: r.tiers.map(function (t) { return t.foir; }), ltv: r.tiers.map(function (t) { return t.ltv; }), mult: r.tiers.map(function (t) { return t.mult; }) },
         min: r.tiers[0].principal, avg: r.tiers[1].principal, max: r.tiers[2].principal,
@@ -581,6 +641,8 @@
         + '.dec{border:1px solid #bbb;padding:10px 12px;margin-top:14px}.ln{display:inline-block;border-bottom:1px solid #333;min-width:150px;height:14px}'
         + '.sig{display:flex;justify-content:space-between;margin-top:34px}.sig div{border-top:1px solid #333;padding-top:4px;min-width:200px;text-align:center;font-size:11.5px}'
         + '.foot{margin-top:14px;font-size:10.5px;color:#777;text-align:center}'
+        + '.kv.dv td:first-child{width:28%}'
+        + '.bk td,.bk th{font-size:10.5px;padding:4px 5px;white-space:nowrap}h4{break-after:avoid}table{break-inside:auto}tr{break-inside:avoid}'
         + '</style></head><body><div class="wrap">'
         + '<div class="hd"><div><div class="fn">' + _e(F.name || 'Shivam Enterprises') + '</div><div class="mut">' + _e(F.address || '') + '</div></div>'
         + '<div><div class="ttl">Credit appraisal memo</div><div class="meta">A/C <b>' + _e(info.acno || '—') + '</b><br>Date <b>' + _e(d(a.at)) + '</b><br>Appraised by <b>' + _e(a.by || '—') + '</b></div></div></div>'
@@ -599,13 +661,21 @@
         + (t.secured && i.titleOk ? ('<tr><td>Loan as % of property value (LTV)</td><td>' + trip(pol.ltv, '%') + '</td></tr>') : ('<tr><td>Ceiling, times monthly income</td><td>' + trip(pol.mult, '×') + '</td></tr>'))
         + '</table>'
         + '<div class="two"><div><h4>Income and bank statement</h4><table class="kv">'
-        + kv('Net salary per month', m(i.salary)) + kv('ITR income, latest year', m(i.itr1)) + kv('ITR income, year before', m(i.itr2))
+        + kv('Net salary per month' + (i.variable ? ' (fixed)' : ''), m(i.salary)) + (i.variable ? kv('Bonus / variable pay, not counted', m(i.variable)) : '')
+        + kv('ITR income, latest year', m(i.itr1)) + kv('ITR income, year before', m(i.itr2))
         + kv('Average credits per month', m(i.credits)) + kv('Average bank balance', m(i.abb)) + kv('Lowest balance near EMI date', m(i.minBal)) + '</table></div>'
         + '<div><h4>Obligations and conduct</h4><table class="kv">'
-        + kv('Existing EMIs per month', m(i.emis)) + kv('Cheque / ECS returns, 6 months', _e(i.bounces || 0))
+        + kv('Existing EMIs per month', m(i.emis)) + (Number(i.cardOut) ? kv('Credit cards (5% of ' + m(i.cardOut) + ')', m(a.cardObl)) : '') + kv('Cheque / ECS returns, 6 months', _e(i.bounces || 0))
         + kv('Bureau score', (i.score === '' || i.score == null) ? 'Not checked' : (Number(i.score) <= 0 ? 'No credit history' : _e(i.score)))
         + kv('Overdue / settled accounts', i.overdue ? 'Yes' : 'None reported')
         + kv('Earlier loans with us', a.past && a.past.loans ? (a.past.loans + ' (' + a.past.closed + ' closed, ' + a.past.bounces + ' bounces)') : 'None') + '</table></div></div>'
+        + (a.docs && a.docs.length ? ('<h4>Documents verified</h4><table class="kv dv">' + a.docs.map(function (x) { return kv(_e(x.t), _e(x.d)); }).join('')
+            + (a.checks || []).filter(function (c) { return c.lvl === 'ok' || c.lvl === 'bad'; }).map(function (c) { return '<tr><td>' + (c.lvl === 'ok' ? 'Cross-check' : '<b>Mismatch</b>') + '</td><td>' + _e(c.text) + '</td></tr>'; }).join('') + '</table>') : '')
+        + (a.banking && a.banking.monthly && a.banking.monthly.length ? ('<h4>Banking analysis — ' + _e(a.banking.bank || 'bank statement') + '</h4><table class="num bk"><tr><th>Month</th><th>Money in</th><th>Salary</th><th>Money out</th><th>Loan EMIs</th><th>Card bills</th><th>Lowest bal.</th><th>Avg bal.</th><th>Days &lt; ₹1,000</th><th>Returns</th></tr>'
+            + a.banking.monthly.map(function (x) { return '<tr><td>' + _ymName(x.ym) + '</td><td>' + m(x.credits) + '</td><td>' + m(x.salary) + '</td><td>' + m(x.debits) + '</td><td>' + m(x.emi) + '</td><td>' + m(x.card) + '</td><td>' + inrA(x.minBal) + '</td><td>' + inrA(x.avgBal) + '</td><td>' + _e(x.lowDays) + '</td><td>' + _e(x.returns) + '</td></tr>'; }).join('')
+            + '</table>' + (a.banking.emis && a.banking.emis.length ? ('<div class="mut" style="margin-top:4px">Loans paid from this account: ' + a.banking.emis.map(function (e) { return inrA(e.amt) + ' on the ' + e.day + 'th (' + e.months + ' months)'; }).join(', ') + '.</div>') : '')) : '')
+        + (a.scoreParts && a.scoreParts.length ? ('<h4>Scorecard</h4><table class="num">' + a.scoreParts.map(function (q) { return '<tr><td>' + _e(q.k) + '</td><td>' + _e(q.v) + ' / ' + _e(q.max) + '</td></tr>'; }).join('')
+            + '<tr><td><b>Total</b></td><td><b>' + _e(a.score) + ' / 100 · grade ' + _e(a.grade) + '</b></td></tr></table>') : '')
         + '<h4>Observations</h4><ul class="ob">' + ((a.flags || []).length ? a.flags.map(function (s) { var k = s.split(':')[0]; return '<li><b>' + (lvlName[k] || 'Note') + '</b>' + _e(s.slice(k.length + 1)) + '</li>'; }).join('') : '<li>No warning signs in the figures.</li>') + '</ul>'
         + '<div class="dec"><b>Decision</b><br><br>Approved &#9744;&nbsp;&nbsp; Approved with conditions &#9744;&nbsp;&nbsp; Declined &#9744;&nbsp;&nbsp;&nbsp; Sanctioned amount ₹ <span class="ln"></span><br><br>Conditions <span class="ln" style="min-width:560px"></span></div>'
         + '<div class="sig"><div>Appraised by</div><div>Approved by, for ' + _e(F.name || 'Shivam Enterprises') + '</div></div>'
@@ -631,6 +701,23 @@
       var rec = _record(); if (!rec) { toast('Complete the appraisal first'); return; }
       var f = _formLoan();
       _openMemo(rec, { name: f.name, acno: f.acno, phone: f.phone, principal: _n(_v('m_principal')) });
+    };
+    /* the customer's copy: sanction letter or eligibility certificate, no score */
+    window.apprCustLetter = function () {
+      _grab();
+      var rec = _record(); if (!rec) { toast('Complete the appraisal first'); return; }
+      if (typeof custLetterOpen !== 'function') { toast('Letters are not available'); return; }
+      var f = _formLoan(), P = _n(_v('m_principal')) || rec.recommended;
+      if (!P) { toast('No amount to offer — the appraisal does not recommend one. Enter the amount on the loan form first.'); return; }
+      if (rec.max && P > rec.max && !confirm('The loan amount ' + inrA(P) + ' is above the eligible maximum of ' + inrA(rec.max) + '.\n\nPrepare the letter anyway?')) return;
+      var groupSlips = [], docs = [];
+      (rec.docs || []).forEach(function (d) { if (/^Salary slip/.test(d.t)) groupSlips.push(d.t.replace('Salary slip ', '')); else docs.push(d.c || d.t); });
+      if (groupSlips.length) docs.push('Salary slip' + (groupSlips.length > 1 ? 's' : '') + ' — ' + groupSlips.join(', '));
+      var prop = [_v('m_propdesc'), _v('m_propaddr')].map(function (x) { return String(x || '').trim(); }).filter(Boolean).join(', ');
+      custLetterOpen({ loanId: f.id || '', name: f.name, reltype: _v('m_reltype'), relname: _v('m_relname').trim(), addr: _v('m_addr').trim(), phone: f.phone,
+        acno: f.acno, type: _v('m_type') || 'Personal', principal: P, rate: f.rate, tenure: f.tenure, interestOnly: f.interestOnly,
+        deductions: _n(_v('m_deductions')), due: _v('m_due'), secured: f.secured, propText: prop, docs: docs,
+        date: (typeof todayISO === 'function') ? todayISO() : new Date().toISOString().slice(0, 10) });
     };
     window.apprMemoClose = function () { var ov = _el('apprMemo'); if (ov) ov.classList.remove('show'); };
     window.apprMemoPrint = function () { var fr = _el('apprMemoFrame'); if (fr) printFrameWin(fr.contentWindow); };

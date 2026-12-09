@@ -73,7 +73,7 @@ const G = require('./e2e-doc-reader.js');
              btn: document.getElementById('ap_apply').textContent };
   });
   chk('fields filled from the papers', [after.sal, after.abb, after.emis, after.bnc, after.itr1, after.itr2, after.cr, after.minbal],
-    ['32000', String(E.abb), '4500', '1', '410000', '365000', String(E.credits), String(E.minBal)]);
+    ['32000', String(E.abb), '4500', '1', '447500', '402500', String(E.credits), String(E.minBal)]);   // ITR: gross total income less tax
   chk('details opened to show what was filled', after.more, true);
   chk('one clear recommended amount', /^₹[\d,]+$/.test(after.amt), true);
   chk('button offers it', after.btn === 'Use ' + after.amt, true);
@@ -82,6 +82,9 @@ const G = require('./e2e-doc-reader.js');
     apprPrint();
     const memo = document.getElementById('apprMemoFrame').srcdoc;
     apprMemoClose();
+    apprCustLetter();
+    const letter = document.getElementById('custLetterFrame').srcdoc;
+    custLetterClose();
     apprKeep();
     const principal = document.getElementById('m_principal').value;
     document.getElementById('m_acno').value = 'SE-2627-0099';
@@ -90,10 +93,14 @@ const G = require('./e2e-doc-reader.js');
     const docs = await vaultList(custKeyOf(l));
     openLoan(l.id); const hint = document.getElementById('m_apprHint').textContent; closeLoan();
     return { memo: /Credit appraisal memo/.test(memo) && /Eligibility under bank norms/.test(memo) && !/undefined|NaN/.test(memo),
+             letter: /IN-PRINCIPLE SANCTION LETTER/.test(letter) && /LTR\/\d{2}-\d{2}\/\d{4}/.test(letter) && !/score|grade/i.test(letter),
+             memoNew: /Documents verified/.test(memo) && /Banking analysis/.test(memo) && /Scorecard/.test(memo),
              principal, saved: l && l.appraisal && [l.appraisal.grade, l.appraisal.recommended === l.principal, l.appraisal.inputs.abb],
              docs: docs.map((d) => d.category).sort(), hint: /grade/.test(hint) };
   });
   chk('memo prints', saved.memo, true);
+  chk('memo: documents verified, banking analysis, scorecard', saved.memoNew, true);
+  chk('letter to the customer: sanction letter with its own LTR number, no score', saved.letter, true);
   chk('loan saved with the appraisal', saved.saved, [after.grade, true, String(E.abb)]);
   chk('papers stored with the borrower', saved.docs, ['Bank Statement', 'ITR', 'ITR', 'Other', 'Salary Slip', 'Salary Slip']);
   chk('reopening shows the appraisal', saved.hint, true);

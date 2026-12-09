@@ -32,7 +32,7 @@ function ledger() {
   const add = (date, desc, amt, dir) => { bal = Math.round((bal + (dir === 'cr' ? amt : -amt)) * 100) / 100; t.push({ date, desc, amt, dir, bal }); };
   months.forEach((m, i) => {
     add(m + '-01', 'NEFT CR SALARY ACME INDUSTRIES PVT LTD', 32000, 'cr');
-    add(m + '-03', 'UPI/DR/412345/GROCERY MART', 2350.5, 'dr');
+    add(m + '-03', 'UPI/DR/412345/GROCERY MART', 2350.5 + i * 137, 'dr');   // shopping varies month to month
     add(m + '-05', 'NACH DR BAJAJ FINANCE LTD EMI', 4500, 'dr');
     add(m + '-10', 'ATM WDL LUCKNOW', 5000, 'dr');
     if (i === 2) add(m + '-12', 'BY CASH DEPOSIT CDM', 6000, 'cr');
@@ -85,7 +85,8 @@ async function statementPdf(L, opts) {
     y -= 11;
     if (words[1]) { page.drawText(words[1], { x: 100, y, size: 8.5, font }); y -= 11; }
   });
-  y -= 6; page.drawText('Total', { x: 100, y, size: 8.5, font: bold }); page.drawText('99,999.00', { x: 330, y, size: 8.5, font }); page.drawText('1,23,456.00', { x: 400, y, size: 8.5, font });
+  const sumOf = (d) => Math.round(L.txns.filter((x) => x.dir === d).reduce((a, x) => a + x.amt, 0) * 100) / 100;
+  y -= 6; page.drawText('Total', { x: 100, y, size: 8.5, font: bold }); page.drawText(f2(opts.badTotal ? sumOf('dr') + 1000 : sumOf('dr')), { x: 330, y, size: 8.5, font }); page.drawText(f2(sumOf('cr')), { x: 400, y, size: 8.5, font });
   y -= 12; page.drawText('Closing Balance  ' + f2(L.txns[L.txns.length - 1].bal), { x: 100, y, size: 8.5, font });
   return doc.save();
 }
@@ -179,7 +180,8 @@ if (require.main === module) (async () => {
     { kind: 'salary', data: D.drParseSalary(await lines(await slipPdf('October 2026', 33000))) },
   ];
   const found = {}; D.drCombine(results).forEach((x) => { found[x.key] = x.value; });
-  chk('figures offered', found, { abb: E.abb, minBal: E.minBal, credits: E.credits, emis: 4500, bounces: 1, salary: 32000, itr1: 410000, itr2: 365000 });
+  // banks count gross total income less tax: (income + 50,000) - 12,500
+  chk('figures offered', found, { abb: E.abb, minBal: E.minBal, credits: E.credits, emis: 4500, bounces: 1, salary: 32000, itr1: 447500, itr2: 402500 });
 
   // 9. date and amount readers
   chk('dates', ['05 Jun 2026 x', '05/06/26 x', '05-06-2026 x', '2026-06-05 x', '5-Jun-26 x'].map((s) => (D.drLeadDate(s) || {}).iso),

@@ -9,6 +9,48 @@ charged, and the instalment itself moves forward, extending the schedule.
 
 ---
 
+## 2.42.0
+
+**The eligibility checker reads the papers properly.**
+- Form 16 (Part A and Part B) is read: year, employer, PAN, salary and tax.
+  It was being taken for a bank statement.
+- Salary slips: bonus, incentive, arrears and other variable pay are taken
+  out — only fixed take-home pay is counted, as banks do.
+- ITRs for business (ITR-3, ITR-4, 44AD / 44ADA, a CA's computation of
+  income): business income, turnover, gross total income and tax are read.
+  The figure used is gross total income less tax. The ITR form number is read
+  from "Form Number", not from the list of forms printed on every ITR-V.
+- Bank statements whose narration sits above the date line (Axis), below it,
+  or both are read; balances like ".07" and branch codes after the balance no
+  longer confuse it. Bank found from the IFSC; holder, PAN, account type read.
+- Loan EMIs found by NACH / ECS / "_EMI_" and lender names; credit-card
+  bills, rent, ATM cash, betting apps, loan money credited and large
+  unexplained credits are flagged; days with under ₹1,000 counted.
+- The statement is checked against its own printed totals and closing
+  balance.
+
+**Bank-style checks and scorecard.**
+- Papers are checked against each other: slip net pay vs the salary credited
+  in the bank, Form 16 vs slips, PAN and name on every paper.
+- Month-by-month banking analysis (money in / out, salary, EMIs, card bills,
+  lowest and average balance, low-balance days, returns).
+- Score out of 100 in seven parts: repayment capacity, credit bureau, banking
+  conduct, income proof, job / business stability, existing borrowing,
+  security. Declined outright for an edited statement, different PANs, or
+  repeated betting payments.
+- Salaried borrowers: the bank balance no longer caps the amount (banks go by
+  FOIR); it still does for business borrowers.
+- Credit-card outstanding: 5% counted as a monthly obligation.
+- The appraisal memo adds Documents verified, Banking analysis and Scorecard.
+
+**Letter to the customer.**
+- From the appraisal: an In-principle sanction letter (amount, flat rate,
+  tenure, EMI, total payable, processing charge, papers received, conditions,
+  valid 30 days, acceptance) or a Loan eligibility certificate. On the
+  letterhead with an LTR/YY-YY/NNNN number. No score or grade is shown.
+
+---
+
 ## 2.41.0
 
 **Every document has its own reference number.**

@@ -43,12 +43,32 @@ const base = { occ: 'salaried', salary: 32000, itr1: 410000, itr2: 365000, credi
   score: 760, overdue: false, secured: true, propValue: 1800000, propType: 'residential', titleOk: true, rate: 1.5, tenure: 24 };
 let r = W.apprCompute(base);
 chk('FOIR used 45 / 50 / 55%', r.tiers.map((t) => t.foir), [45, 50, 55]);
-chk('safe / typical / stretch', P(r), [110000, 145000, 210000]);
-chk('limited by balance, balance, income', r.tiers.map((t) => t.limitBy), ['balance', 'balance', 'income']);
-chk('EMIs on the flat model', r.tiers.map((t) => t.emi), [6233, 8217, 11900]);
+// salaried: banks go by FOIR; the bank balance is a conduct signal, not a cap
+chk('safe / typical / stretch', P(r), [155000, 180000, 210000]);
+chk('limited by income (balance does not cap a salaried borrower)', r.tiers.map((t) => t.limitBy), ['income', 'income', 'income']);
+chk('EMIs on the flat model', r.tiers.map((t) => t.emi), [8783, 10200, 11900]);
 chk('residential LTV 60 / 65 / 70%', r.tiers.map((t) => t.ltv), [60, 65, 70]);
-chk('risk score 25+14+15+11+4+10', r.score, 79);
-chk('grade A, recommends typical', [r.grade, r.recommended], ['A', 145000]);
+// capacity 11 (all EMIs 46%) + bureau 20 + conduct 6+5 + proof 0+3 (typed, not verified) + job 4 + borrowing 7 + security 10
+chk('risk score 11+20+11+3+4+7+10', r.score, 66);
+chk('grade B, recommends typical', [r.grade, r.recommended], ['B', 180000]);
+// papers verified against each other, salary seen 6 months: +8 +4 on income proof
+r = W.apprCompute(Object.assign({}, base, { salaryMonths: 6, docChecks: [{ lvl: 'ok', text: 'Salary slips match' }, { lvl: 'ok', text: 'PAN same' }, { lvl: 'ok', text: 'Statement adds up' }] }));
+chk('verified papers raise the score to grade A', [r.score, r.grade], [78, 'A']);
+
+// --- 1b. business: the average balance still caps the EMI (banking surrogate)
+r = W.apprCompute({ occ: 'self', itr1: 600000, credits: 60000, abb: 9000, rate: 2, tenure: 12 });
+chk('business: balance covers 2 / 1.5 / 1x the EMI', [P(r), r.tiers.map((t) => t.limitBy)], [[40000, 55000, 85000], ['balance', 'balance', 'balance']]);
+
+// --- 1c. credit cards: 5% of the outstanding is an EMI
+r = W.apprCompute(Object.assign({}, base, { cardOut: 60000 }));
+chk('₹60,000 card outstanding counts ₹3,000 a month', [r.cardObl, P(r)[1]], [3000, 135000]);   // (16,073 - 7,500) x 0.9 / 0.05667
+
+// --- 1d. knock-outs from the papers
+const ko = (o) => W.apprCompute(Object.assign({}, base, o));
+chk('edited statement declines', [ko({ tamper: true }).grade, ko({ tamper: true }).recommended], ['D', 0]);
+chk('3 betting payments decline', ko({ gambling: 3 }).knockouts.some((k) => /betting/.test(k)), true);
+chk('different PAN declines', ko({ docChecks: [{ lvl: 'bad', text: 'Different PAN numbers on the papers: A, B.' }] }).grade, 'D');
+chk('bonus not counted is explained', ko({ variable: 25000 }).flags.some((f) => /Bonus \/ variable pay/.test(f.text)), true);
 
 // --- 2. knock-out: 3 returns and a score under 650
 r = W.apprCompute(Object.assign({}, base, { bounces: 3, score: 620 }));
