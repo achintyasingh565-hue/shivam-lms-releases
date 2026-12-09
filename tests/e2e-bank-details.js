@@ -23,12 +23,24 @@ function world(firm) {
 const helpers = src('02-helpers-nav.js'), def = {};
 ['bankName', 'bankBranch', 'bankAcName', 'bankAcno', 'bankIfsc', 'bankAcType', 'bankUpi'].forEach((k) => { const m = helpers.match(new RegExp(k + ":\\s*'([^']*)'")); def[k] = m && m[1]; });
 chk('Firm Details defaults: the Axis current account', def, { bankName: 'Axis Bank', bankBranch: 'Indira Nagar, Lucknow', bankAcName: 'SHIVAM ENTERPRISES',
-  bankAcno: '926020030149552', bankIfsc: 'UTIB0000355', bankAcType: 'Current', bankUpi: 'shivamenterprises002@axisbank' });
+  bankAcno: '926020030149552', bankIfsc: 'UTIB0000355', bankAcType: 'Current', bankUpi: 'achintyasingh565-10@okaxis' });
 
 const W = world(Object.assign({ name: 'SHIVAM ENTERPRISES' }, def));
 let h = W.bankBoxHTML({ acno: 'SE-2627-0015', what: 'emi' });
 chk('the agreed line', /Please pay your EMIs to the following account, quoting your loan A\/C no\. <b>SE-2627-0015<\/b>\./.test(h), true);
-chk('account name, type, bank, IFSC, account no., UPI', ['SHIVAM ENTERPRISES', 'Current', 'Axis Bank, Indira Nagar, Lucknow', 'UTIB0000355', '926020030149552', 'shivamenterprises002@axisbank'].every((x) => h.includes(x)), true);
+chk('account name, type, bank, IFSC, account no., UPI', ['SHIVAM ENTERPRISES', 'Current', 'Axis Bank, Indira Nagar, Lucknow', 'UTIB0000355', '926020030149552', 'achintyasingh565-10@okaxis'].every((x) => h.includes(x)), true);
+// a saved copy (this device or the cloud) that still has the old UPI ID shows the new one
+{
+  const store = { shivam_firm_v1: JSON.stringify({ name: 'SHIVAM ENTERPRISES', bankUpi: 'shivamenterprises002@axisbank', bankAcno: '926020030149552' }) };
+  const c = { console, JSON, Object, Array, String, Number, Math, Date, isFinite, localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; }, removeItem: () => {} },
+    document: { getElementById: () => null, querySelectorAll: () => [] } };
+  c.window = c; vm.createContext(c);
+  // just the defaults and FIRM() — the rest of the file needs the page
+  const def0 = helpers.slice(helpers.indexOf('const FIRM_DEFAULT'), helpers.indexOf('};', helpers.indexOf('const FIRM_DEFAULT')) + 2);
+  const fi = helpers.indexOf('function FIRM()'), fe = helpers.indexOf('return FIRM_DEFAULT;', fi);
+  vm.runInContext(def0.replace('const FIRM_DEFAULT', 'var FIRM_DEFAULT') + '\n' + helpers.slice(fi, helpers.indexOf('}', fe) + 1), c);
+  chk('old saved UPI ID replaced by the new one', typeof c.FIRM === 'function' ? c.FIRM().bankUpi : 'FIRM missing', 'achintyasingh565-10@okaxis');
+}
 chk('no QR code', /<svg|qrcode/i.test(h), false);
 chk('clean sans font with even figures', /font-family:-apple-system[^"]*sans-serif;font-variant-numeric:lining-nums tabular-nums/.test(h), true);
 chk('interest-only wording', /Please pay your monthly interest/.test(W.bankBoxHTML({ acno: 'X', what: 'interest' })), true);

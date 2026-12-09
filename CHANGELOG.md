@@ -9,6 +9,28 @@ charged, and the instalment itself moves forward, extending the schedule.
 
 ---
 
+## 2.43.0
+
+**Default notice — formal wording.**
+- Numbered paragraphs: the loan (amount, date, EMIs, from the loan record),
+  the default and the account position, the demand with a date, the
+  consequence (recall of the whole outstanding and legal recovery; the final
+  notice adds "without any further notice"), payment already made, and the
+  reservation of rights. "WITHOUT PREJUDICE" at the top; a formal subject line.
+- No bank or payment details on the notice; payment at the office against a
+  receipt.
+- "Sent by" boxes and a borrower's acknowledgement of receipt beside the
+  signature. One A4 page. Hindi reworded the same way, with Hindi dates.
+- Byaj loans: the loan paragraph states the monthly interest and that the
+  principal is repayable in full.
+- Notice wording you saved earlier in Administration keeps showing until you
+  press "Reset to default" there.
+
+**UPI ID** on invoices and receipts: achintyasingh565-10@okaxis (a saved
+copy with the old ID is updated automatically).
+
+---
+
 ## 2.42.0
 
 **The eligibility checker reads the papers properly.**

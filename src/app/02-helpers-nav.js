@@ -119,7 +119,7 @@
     bankAcno:   '926020030149552',
     bankIfsc:   'UTIB0000355',
     bankAcType: 'Current',
-    bankUpi:    'shivamenterprises002@axisbank',
+    bankUpi:    'achintyasingh565-10@okaxis',
     gstFrom:    '2026-11-20',
     gstAddress: 'D-295, First Floor, D-Block, Indira Nagar, Church Road, Lucknow, Uttar Pradesh 226016',
     email:      'shivamenterprises.finance@gmail.com'
@@ -155,6 +155,8 @@
            meant, and it would silently stop every tax invoice — so a blank one
            falls back to the registered value. */
         ['gstin','gstFrom','gstAddress','email'].forEach(function(k){ if(!String(r[k]==null?'':r[k]).trim()) r[k]=FIRM_DEFAULT[k]; });
+        /* Dec 2026: the UPI ID on documents changed. A saved copy (this device or the cloud) still holding the old one gets the new one. */
+        if(String(r.bankUpi||'').trim().toLowerCase()==='shivamenterprises002@axisbank') r.bankUpi=FIRM_DEFAULT.bankUpi;
         return r;
       } }catch(e){}
     return FIRM_DEFAULT;

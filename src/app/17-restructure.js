@@ -167,7 +167,7 @@
   function _dnDays(dueISO, tISO){ if(!dueISO) return 0; var a=new Date(tISO), b=new Date(dueISO); return Math.floor((a-b)/86400000); }
   function _dnAddDays(iso,n){ var d=new Date(iso); d.setDate(d.getDate()+(Number(n)||0)); return d.toISOString().slice(0,10); }
   function _dnShort(iso){ if(!iso) return '—'; var p=String(iso).split('-'); return p.length===3?(p[2]+'-'+p[1]+'-'+p[0].slice(2)):iso; }
-  function _dnLong(iso){ if(!iso) return '—'; try{ return new Date(iso).toLocaleDateString('en-IN',{day:'2-digit',month:'long',year:'numeric'}); }catch(e){ return _dnShort(iso); } }
+  function _dnLong(iso){ if(!iso) return '—'; try{ return new Date(iso).toLocaleDateString(window._dnLang==='hi'?'hi-IN':'en-IN',{day:'2-digit',month:'long',year:'numeric'}); }catch(e){ return _dnShort(iso); } }
   function _dnOut(l){ var o=Number(l.outstanding); if(o>0) return o; return Math.max(0, (Number(l.tpay)||0)-(Number(l.paid)||0)); }
   function _dnIsDefault(l){ return l && l.status!=='Closed' && (l.status==='Overdue' || (Number(l.arrears)||0)>0); }
   window._dnLang = window._dnLang || 'en';
@@ -187,16 +187,47 @@
   /* ---- editable, savable notice wording (per type + language) ---- */
   var DN_TPL_STORE='shivam_dn_tpl_v1';
   function _dnDefaultTpl(type,lang){
+    /* Numbered paragraphs, the facts first (the loan, the default, the figures),
+       then the demand with a date, then the consequence, then the reservation of
+       rights. {loan_para} is built from the loan record (amount, date, EMI). */
     if(lang==='hi'){
       var conHi = type==='final'
-        ? 'कृपया इसे अंतिम सूचना समझें। यदि उपर्युक्त अवधि के भीतर बकाया राशि का भुगतान नहीं होता है, तो हमें विधि अनुसार वसूली की कार्यवाही आरंभ करने के लिए विवश होना पड़ेगा।'
-        : 'यदि उपर्युक्त अवधि के भीतर बकाया राशि का भुगतान नहीं किया जाता है, तो हमें विधि अनुसार देय राशि की वसूली हेतु न्यायिक कार्यवाही आरंभ करने के लिए विवश होना पड़ेगा।';
-      return 'महोदय/महोदया {name},\n\nआपको औपचारिक रूप से सूचित किया जाता है कि शिवम एंटरप्राइजेज से लिया गया आपका ऋण खाता संख्या {acno} अतिदेय हो गया है। हमारे अभिलेखों के अनुसार, दिनांक {date} तक निम्नलिखित राशियाँ देय हैं:\n\n{amounts_table}\n\nआपसे अपेक्षा की जाती है कि इस सूचना की तिथि से {days} दिन के भीतर, अर्थात {deadline} तक, अतिदेय राशि {arrears} का भुगतान कर उक्त खाते को नियमित करें।\n\n'+conHi+'\n\nबकाया राशि के निपटान अथवा उपयुक्त पुनर्भुगतान व्यवस्था हेतु कृपया शीघ्र हमारे कार्यालय से संपर्क करें।';
+        ? '4. यह अंतिम सूचना है। निर्धारित अवधि में उक्त राशि का भुगतान न होने पर, ऋण अनुबंध की शर्तों के अनुसार सम्पूर्ण बकाया राशि {outstanding} तत्काल देय हो जाएगी तथा हम आपको बिना किसी अन्य सूचना के उसकी वसूली हेतु विधि अनुसार कानूनी कार्यवाही आरंभ करेंगे, जिसमें प्रतिभूति का प्रवर्तन तथा जमानतदार (यदि कोई हो) के विरुद्ध कार्यवाही सम्मिलित है। इसके समस्त व्यय एवं परिणामों का उत्तरदायित्व आपका होगा।'
+        : '4. कृपया ध्यान दें कि निर्धारित अवधि में भुगतान न करने पर हम ऋण अनुबंध की शर्तों के अनुसार सम्पूर्ण बकाया राशि {outstanding} की माँग करने तथा उसकी वसूली हेतु विधि अनुसार उचित कानूनी कार्यवाही आरंभ करने के लिए विवश होंगे, जिसमें प्रतिभूति का प्रवर्तन तथा जमानतदार (यदि कोई हो) के विरुद्ध कार्यवाही सम्मिलित है। इसके समस्त व्यय एवं परिणामों का उत्तरदायित्व आपका होगा।';
+      return 'महोदय/महोदया {name},\n\n'
+        +'1. {loan_para}\n\n'
+        +'2. आपने दिनांक {due} से देय किस्त का भुगतान नहीं किया है, जो उक्त शर्तों का उल्लंघन है, तथा आपका खाता {dpd} दिनों से अतिदेय है। हमारे लेखा अभिलेखों के अनुसार दिनांक {date} को आपके ऋण खाते की स्थिति इस प्रकार है:\n\n{amounts_table}\n\n'
+        +'3. अतः आपसे माँग की जाती है कि इस सूचना की तिथि से {days} दिनों के भीतर, अर्थात {deadline} तक, अतिदेय राशि {arrears} का भुगतान कर उक्त ऋण खाते को नियमित करें। भुगतान हमारे कार्यालय में, अपना ऋण खाता संख्या अंकित करते हुए, रसीद के विरुद्ध किया जा सकता है।\n\n'
+        +conHi+'\n\n'
+        +'5. यदि आप भुगतान पहले ही कर चुके हैं, तो कृपया भुगतान का विवरण हमें उपलब्ध कराएँ, जिससे हमारे अभिलेख अद्यतन किए जा सकें, तथा इस सूचना को निरस्त समझें।\n\n'
+        +'यह सूचना ऋण अनुबंध एवं प्रचलित विधि के अंतर्गत हमारे अन्य सभी अधिकारों एवं उपचारों पर प्रतिकूल प्रभाव डाले बिना जारी की जा रही है, जो स्पष्ट रूप से सुरक्षित हैं। किसी भी स्पष्टीकरण अथवा भुगतान व्यवस्था हेतु कृपया हमारे कार्यालय ({firmphone}) से संपर्क करें।';
     }
     var con = type==='final'
-      ? 'Please treat this as a FINAL notice. Should the outstanding dues remain unpaid within the period stated above, we shall be constrained to initiate recovery proceedings as per applicable law.'
-      : 'In the event the outstanding dues are not cleared within the period stated above, we shall be constrained to initiate judicial proceedings for recovery of the amount due, as per applicable law.';
-    return 'Dear {name},\n\nThis is to formally notify you that loan account {acno}, availed by you from Shivam Enterprises, has fallen overdue. As per our records, the following amounts stand due against the said account as on {date}:\n\n{amounts_table}\n\nYou are hereby called upon to pay the overdue amount of {arrears} and to regularise the said account within {days} day(s) from the date of this notice, i.e. on or before {deadline}.\n\n'+con+'\n\nYou are advised to contact our office at the earliest to settle the dues or to discuss a suitable repayment arrangement.';
+      ? '4. This is a FINAL NOTICE. If the said amount is not paid within the period stated above, the entire outstanding amount of {outstanding} shall, in accordance with the terms of the loan agreement, become payable forthwith, and we shall initiate legal proceedings for its recovery without any further notice to you, including enforcement of the security and action against the guarantor(s), if any, entirely at your risk as to costs and consequences.'
+      : '4. Please take notice that if you fail to make the said payment within the period stated above, we shall be constrained, in accordance with the terms of the loan agreement, to recall the entire outstanding amount of {outstanding} and to initiate appropriate legal proceedings for its recovery, including enforcement of the security and action against the guarantor(s), if any, entirely at your risk as to costs and consequences.';
+    return 'Dear {name},\n\n'
+      +'1. {loan_para}\n\n'
+      +'2. You have failed to pay the instalment that fell due on {due}, in breach of the said terms, and the account has remained overdue for {dpd} days. As per our books of account, the position of your loan account as on {date} is as follows:\n\n{amounts_table}\n\n'
+      +'3. You are therefore hereby called upon to pay the overdue amount of {arrears} within {days} days from the date of this notice, i.e. on or before {deadline}, and to regularise the said loan account. Payment may be made at our office, quoting your loan account number, against a proper receipt.\n\n'
+      +con+'\n\n'
+      +'5. If you have already made this payment, kindly share the payment details with us so that our records may be updated, and treat this notice as withdrawn.\n\n'
+      +'This notice is issued without prejudice to all our other rights and remedies under the loan agreement and applicable law, which are expressly reserved. For any clarification or to discuss repayment, please contact our office at {firmphone}.';
+  }
+  /* "You had availed a loan of ₹50,000 on 11 September 2025 under Loan A/C …, repayable in 12 monthly instalments of ₹5,416 …" */
+  function _dnLoanPara(d){
+    var hi=window._dnLang==='hi', P=Number(d.principal)||0;
+    if(d.io){
+      return hi ? ('आपने'+(d.disb?(' दिनांक '+_dnLong(d.disb)+' को'):'')+' शिवम एंटरप्राइजेज से ऋण खाता संख्या '+esc(d.acno||'')+' के अंतर्गत '+rupee(P)+' का ऋण लिया था, जिस पर '+rupee(d.mint)+' प्रति माह ब्याज देय है तथा मूलधन एकमुश्त लौटाया जाना है, ऋण वितरण के समय आपके द्वारा स्वीकृत शर्तों के अनुसार।')
+        : ('You had availed a loan of '+rupee(P)+' from Shivam Enterprises'+(d.disb?(' on '+_dnLong(d.disb)):'')+' under Loan Account No. '+esc(d.acno||'')+', on which interest of '+rupee(d.mint)+' is payable every month and the principal is repayable in full, as per the terms agreed and accepted by you at the time of disbursal.');
+    }
+    if(hi){
+      return 'आपने'+(d.disb?(' दिनांक '+_dnLong(d.disb)+' को'):'')+' शिवम एंटरप्राइजेज से ऋण खाता संख्या '+esc(d.acno||'')+' के अंतर्गत '+rupee(P)+' का ऋण लिया था'
+        +(d.emi?(', जो'+(d.tenure?(' '+d.tenure):'')+' मासिक किस्तों'+' ('+rupee(d.emi)+' प्रति माह)'+' में'):', जो मासिक किस्तों में')
+        +' चुकाया जाना था, ऋण वितरण के समय आपके द्वारा स्वीकृत शर्तों के अनुसार।';
+    }
+    return 'You had availed a loan of '+rupee(P)+' from Shivam Enterprises'+(d.disb?(' on '+_dnLong(d.disb)):'')+' under Loan Account No. '+esc(d.acno||'')
+      +', repayable in'+(d.tenure?(' '+d.tenure):'')+' monthly instalments'+(d.emi?(' of '+rupee(d.emi)):'')
+      +', as per the terms agreed and accepted by you at the time of disbursal.';
   }
   function _dnLoadTpls(){ try{ return JSON.parse(localStorage.getItem(DN_TPL_STORE)||'{}')||{}; }catch(e){ return {}; } }
   function _dnGetTpl(type,lang){ var all=_dnLoadTpls(); var v=all[type+'_'+lang]; return (v!=null && v!=='')?v:_dnDefaultTpl(type,lang); }
@@ -222,7 +253,8 @@
     var L=hi?{principal:'मूलधन वितरित',out:'कुल बकाया राशि',arr:'अतिदेय (बकाया) राशि',missed:'अंतिम चूकी हुई देय तिथि',dpd:'अतिदेय दिवस',days:' दिन'}
             :{principal:'Principal disbursed',out:'Total outstanding',arr:'Overdue (arrears) amount',missed:'Due date last missed',dpd:'Days overdue',days:' day(s)'};
     return '<table class="dn-tbl"><tbody>'
-      +'<tr><td>'+L.principal+'</td><td style="text-align:right;">'+rupee(Number(d.principal)||0)+'</td></tr>'
+      +'<tr><td>'+L.principal+(d.disb?(hi?(' (दिनांक '+_dnLong(d.disb)+')'):(' on '+_dnLong(d.disb))):'')+'</td><td style="text-align:right;">'+rupee(Number(d.principal)||0)+'</td></tr>'
+      +(d.emi?('<tr><td>'+(hi?'मासिक किस्त':'Monthly instalment (EMI)')+'</td><td style="text-align:right;">'+rupee(d.emi)+(d.tenure?(' × '+d.tenure):'')+'</td></tr>'):'')
       +'<tr><td>'+L.out+'</td><td style="text-align:right;">'+rupee(d.out)+'</td></tr>'
       +'<tr><td><b>'+L.arr+'</b></td><td style="text-align:right;"><b>'+rupee(d.arrears)+'</b></td></tr>'
       +'<tr><td>'+L.missed+'</td><td style="text-align:right;">'+(d.due?_dnLong(d.due):'—')+'</td></tr>'
@@ -233,7 +265,9 @@
     var deadline=_dnLong(_dnAddDays(d.today, d.days));
     var map={ '{name}':esc(d.name||''), '{acno}':esc(d.acno||''), '{date}':_dnLong(d.today), '{deadline}':deadline,
       '{days}':String(d.days), '{arrears}':rupee(d.arrears), '{outstanding}':rupee(d.out), '{principal}':rupee(Number(d.principal)||0),
-      '{dpd}':String(d.dpd>0?d.dpd:0), '{due}':(d.due?_dnLong(d.due):'—'), '{address}':esc(d.addr||''), '{phone}':esc(d.phone||'') };
+      '{dpd}':String(d.dpd>0?d.dpd:0), '{due}':(d.due?_dnLong(d.due):'—'), '{address}':esc(d.addr||''), '{phone}':esc(d.phone||''),
+      '{loan_para}':_dnLoanPara(d), '{disb}':(d.disb?_dnLong(d.disb):'—'), '{emi}':(d.emi?rupee(d.emi):'—'), '{tenure}':String(d.tenure||''),
+      '{firmphone}':esc(String((FIRM()||{}).phones||'').split(/[,\/]/)[0].trim()) };
     var txt=String(tpl);
     Object.keys(map).forEach(function(k){ txt=txt.split(k).join(map[k]); });
     var parts=txt.split('{amounts_table}'), htmlOut='';
@@ -276,6 +310,11 @@
       +'#defBody .dn-paper{background:#fff;color:#1a1a1a;border:1px solid #e2e6ee;border-radius:8px;padding:22px 24px;box-shadow:0 2px 10px rgba(15,23,42,.08);}'
       +'#defBody .dn-wrap{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1a1a1a;line-height:1.6;font-size:13.5px;outline:none;}'
       +'#defBody .dn-wrap:focus{outline:none;}'
+      +'#defBody .dn-wp{font-size:10.5px;font-weight:700;letter-spacing:1.2px;color:#555;margin-bottom:6px;}'
+      +'#defBody .dn-foot2{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-top:12px;}'
+      +'#defBody .dn-foot2 .dn-sign{text-align:center;min-width:170px;}#defBody .dn-foot2 .dn-sign img{margin:6px auto 2px !important;}'
+      +'#defBody .dn-dlv{font-size:10.5px;color:#555;margin-bottom:5px;}'
+      +'#defBody .dn-ack{flex:1;max-width:58%;border:1px dashed #999;padding:7px 10px;font-size:11px;color:#333;}#defBody .dn-ack span{display:block;margin-top:14px;}'
       +'#defBody .dn-refrow{display:flex;justify-content:space-between;font-size:12.5px;margin:2px 0 12px;}'
       +'#defBody .dn-meta{margin:6px 0 12px;font-size:13px;}'
       +'#defBody .dn-sub{margin:10px 0 12px;font-size:13.5px;}'
@@ -285,7 +324,8 @@
       +'#defBody p{margin:9px 0;color:#1a1a1a;}'
       +'</style>'
       +'<div class="dn-hint">✎ You can edit any text or figure below (amounts, dates, days) before printing or sending. Changes here apply to the PDF and print — they do not change the loan record.</div>'
-      +'<div class="dn-paper"><div class="dn-wrap" id="dnEditable" contenteditable="true" spellcheck="false">'+_dnBody(d)+'</div></div>';
+      +'<div class="dn-paper"><div style="text-align:center;font-weight:700;text-decoration:underline;letter-spacing:.5px;color:#0b1f4b;margin-bottom:8px;">'+_dnTitle(d.type)+'</div>'
+      +'<div class="dn-wrap" id="dnEditable" contenteditable="true" spellcheck="false">'+_dnBody(d)+'</div></div>';
   }
 
   function defaultDocHTML(d, bodyHTML){
@@ -294,16 +334,22 @@
     var l=d.l||d;
     return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+_docFileName(l.name,l.acno,'Default_Notice')+'</title><style>'
       +(typeof docBrandCSS==='function'?docBrandCSS():'')
-      +'body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#141414;margin:32px;line-height:1.6;}'
+      +'body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#141414;margin:22px 30px;line-height:1.5;}'
       +'.name{font-size:24px;font-weight:bold;letter-spacing:1px;text-align:center;color:#0b1f4b;}'
       +'.addr{text-align:center;font-size:11px;color:#444;margin:4px 0 2px;}.rule{border-bottom:2px solid #c8a02a;margin:8px 0 18px;}'
-      +'h2{text-align:center;font-size:16px;margin:14px 0;text-decoration:underline;letter-spacing:.5px;}'
-      +'.refrow{display:flex;justify-content:space-between;font-size:12px;margin:2px 0 14px;}'
-      +'.meta{font-size:12.5px;margin:6px 0 14px;}.sub{font-size:13px;margin:10px 0 12px;}'
-      +'p{font-size:13px;margin:9px 0;text-align:justify;}'
-      +'table.det{width:100%;border-collapse:collapse;margin:12px 0;font-size:12px;}table.det td{border:1px solid #bbb;padding:6px 10px;}'
-      +'.sign{margin-top:34px;font-size:13px;}'
-      +'.foot{margin-top:26px;font-size:11px;color:#555;font-style:italic;text-align:center;border-top:1px solid #c8a02a;padding-top:6px;}'
+      +'h2{text-align:center;font-size:16px;margin:8px 0 10px;text-decoration:underline;letter-spacing:.5px;}'
+      +'.refrow{display:flex;justify-content:space-between;font-size:12px;margin:2px 0 8px;}'
+      +'.meta{font-size:12px;margin:4px 0 8px;line-height:1.45;}.sub{font-size:12.5px;margin:6px 0 8px;}'
+      +'p{font-size:12.5px;margin:6px 0;text-align:justify;}'
+      +'table.det{width:100%;border-collapse:collapse;margin:8px 0;font-size:12px;}table.det td{border:1px solid #bbb;padding:4px 10px;}'
+      +'.sign{margin-top:14px;font-size:12px;}'
+      +'.dn-wp{font-size:10.5px;font-weight:700;letter-spacing:1.2px;color:#555;margin:-6px 0 8px;}'
+      +'.dn-foot2{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-top:12px;break-inside:avoid;}'
+      +'.dn-foot2 .sign{margin-top:0;text-align:center;min-width:190px;}'
+      +'.dn-foot2 .sign img{margin:6px auto 2px !important;}'
+      +'.dn-dlv{font-size:10.5px;color:#555;margin-bottom:5px;}'
+      +'.dn-ack{flex:1;max-width:58%;border:1px dashed #999;padding:7px 10px;font-size:11px;color:#333;}.dn-ack span{display:block;margin-top:16px;}'
+      +'.foot{margin-top:14px;font-size:11px;color:#555;font-style:italic;text-align:center;border-top:1px solid #c8a02a;padding-top:6px;}'
       +'</style></head><body>'
       +(typeof docBrandHTML==='function'?docBrandHTML(true):'')
       +'<div class="name">'+esc(FIRM().name)+'</div><div class="addr">'+esc(firmAddrLine())+'<br>'+esc(firmRegLine())+'</div><div class="rule"></div>'
@@ -350,15 +396,20 @@
     var hi=window._dnLang==='hi';
     var ref=_dnRef(d);
     var L=hi?{to:'सेवा में,',mob:'मोबाइल: ',refL:'संदर्भ:',dateL:'दिनांक:',sub:'विषय: ',acct:' — ऋण खाता ',forSig:'शिवम एंटरप्राइजेज की ओर से',signer:'अधिकृत हस्ताक्षरकर्ता'}
-             :{to:'To,',mob:'Mobile: ',refL:'Ref:',dateL:'Date:',sub:'Subject: ',acct:' — Loan Account ',forSig:'For <b>Shivam Enterprises</b>',signer:'Authorised Signatory'};
+             :{to:'To,',mob:'Mobile: ',refL:'Ref:',dateL:'Date:',sub:'Subject: ',acct:' — Loan Account No. ',forSig:'For <b>Shivam Enterprises</b>',signer:'Authorised Signatory'};
     var relLine=(d.relname?('<br>'+esc(_dnRelLabel(d.relation))+' '+esc(d.relname)):'');
     var toBlock='<div class="dn-meta"><b>'+L.to+'</b><br>'+esc(d.name||'')+relLine+(d.addr?('<br>'+esc(String(d.addr)).replace(/\n/g,'<br>')):'')+(d.phone?('<br>'+L.mob+esc(d.phone)):'')+'</div>';
     return ''
+      +'<div class="dn-wp">'+(hi?'बिना पूर्वाग्रह के':'WITHOUT PREJUDICE')+'</div>'
       +'<div class="dn-refrow"><span><b>'+L.refL+'</b> '+esc(ref)+'</span><span><b>'+L.dateL+'</b> '+_dnLong(d.today)+'</span></div>'
       +toBlock
-      +'<div class="dn-sub"><b>'+L.sub+_dnTitle(d.type)+L.acct+esc(d.acno||'')+'</b></div>'
+      +'<div class="dn-sub"><b>'+L.sub+(hi?((d.type==='final'?'अंतिम माँग — ':'')+'अतिदेय राशि के भुगतान हेतु माँग'):((d.type==='final'?'Final demand':'Demand')+' for payment of the overdue amount'))+L.acct+esc(d.acno||'')+'</b></div>'
       +_dnFill(_dnGetTpl(d.type, window._dnLang), d)
-      +'<div class="dn-sign">'+L.forSig+_dnSig()+'<br>'+L.signer+'</div>';
+      /* the borrower's acknowledgement beside the firm's signature: proof of delivery on the same page */
+      +'<div class="dn-foot2"><div class="dn-ack"><div class="dn-dlv">'+(hi?'भेजने का माध्यम: ☐ हस्त प्रदत्त ☐ रजिस्टर्ड डाक (ए.डी.) ☐ स्पीड पोस्ट ☐ व्हाट्सएप':'Sent by: ☐ Hand delivery ☐ Regd. Post A.D. ☐ Speed Post ☐ WhatsApp')+'</div>'
+      +(hi?'<b>प्राप्ति स्वीकृति</b> — मुझे इस सूचना की मूल प्रति प्राप्त हुई।':'<b>Acknowledgement</b> — I have received the original of this notice.')
+      +'<span>'+(hi?'हस्ताक्षर':'Signature')+' ________________ &nbsp; '+(hi?'दिनांक':'Date')+' __________</span></div>'
+      +'<div class="dn-sign">'+L.forSig+_dnSig()+'<br>'+L.signer+'</div></div>';
   }
   function _dnFormData(){
     var t=_dnIso();
@@ -369,6 +420,14 @@
       name:v('dnName').trim(), relation:v('dnRel')||'son of', relname:v('dnRelname').trim(), addr:v('dnAddr'), phone:v('dnPhone').trim(),
       acno:v('dnAcno').trim(), principal:num('dnPrincipal'), out:num('dnOut'), arrears:num('dnArr'), due:due };
     d.dpd = (v('dnDpd')!=='') ? (parseInt(v('dnDpd'),10)||0) : (due?_dnDays(due, today):0);
+    /* the picked loan supplies the facts the notice recites: date of the loan, EMI, tenure */
+    try{
+      var _lid=v('defPick'), _l=_lid?(loans||[]).find(function(x){ return x.id===_lid; }):null;
+      if(_l && (!d.acno || String(_l.acno||'')===d.acno)){
+        d.disb=_l.disb||''; d.emi=_l.interestOnly?0:Math.round(Number(_l.emi)||0); d.tenure=_l.interestOnly?0:Math.round(Number(_l.tenure)||0); d.loanId=_l.id;
+        d.io=!!_l.interestOnly; d.mint=_l.interestOnly?Math.round((Number(_l.principal)||0)*(Number(_l.rate)||0)/100):0;
+      }
+    }catch(e){}
     return d;
   }
   function _dnFillForm(l){
