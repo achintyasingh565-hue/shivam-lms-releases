@@ -31,6 +31,35 @@
             <div class="fg"><label>Days to pay</label><input id="dnDays" type="number" min="1" value="7"></div>
             <div class="fg"><label>Notice date</label><input id="dnDate" type="date"></div>
           </div>
+          <details id="dnParties" style="max-width:920px;margin-top:14px;border-top:1px solid var(--line);padding-top:10px;display:none;">
+            <summary id="dnPartiesSum" style="cursor:pointer;font-size:12.5px;font-weight:600;color:var(--accent,#4F46E5);">Co-borrower &amp; guarantor — send them the same notice</summary>
+            <div id="dnCoBox" class="form-grid" style="grid-template-columns:1fr 1fr;gap:12px 18px;margin-top:10px;">
+              <label style="grid-column:1 / -1;display:flex;gap:8px;align-items:center;font-size:13px;font-weight:600;"><input type="checkbox" id="dnCoOn" onchange="dnForSync()"> Include the co-borrower</label>
+              <div class="fg"><label>Co-borrower name</label><input id="dnCoName" autocomplete="off"></div>
+              <div class="fg"><label>Relation to borrower</label><input id="dnCoRel" autocomplete="off" placeholder="e.g. wife"></div>
+              <div class="fg"><label>Co-borrower address</label><input id="dnCoAddr" autocomplete="off"></div>
+              <div class="fg"><label>Co-borrower phone</label><input id="dnCoPhone" autocomplete="off"></div>
+            </div>
+            <div id="dnGBox" class="form-grid" style="grid-template-columns:1fr 1fr;gap:12px 18px;margin-top:10px;">
+              <label style="grid-column:1 / -1;display:flex;gap:8px;align-items:center;font-size:13px;font-weight:600;"><input type="checkbox" id="dnGOn" onchange="dnForSync()"> Include the guarantor</label>
+              <div class="fg"><label>Guarantor name</label><input id="dnGName" autocomplete="off"></div>
+              <div class="fg"><label>Guarantor's father's / husband's name</label><input id="dnGRel" autocomplete="off"></div>
+              <div class="fg"><label>Guarantor address</label><input id="dnGAddr" autocomplete="off"></div>
+              <div class="fg"><label>Guarantor phone</label><input id="dnGPhone" autocomplete="off"></div>
+            </div>
+          </details>
+          <div id="dnDelivery" style="max-width:920px;margin-top:14px;border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px;">
+            <div style="display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:13px;"><b style="min-width:110px;">Sent by</b>
+              <label><input type="checkbox" class="dnSent" value="hand"> Hand delivery</label>
+              <label><input type="checkbox" class="dnSent" value="regd"> Regd. Post A.D.</label>
+              <label><input type="checkbox" class="dnSent" value="speed"> Speed Post</label>
+              <label><input type="checkbox" class="dnSent" value="wa"> WhatsApp</label></div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:13px;"><b style="min-width:110px;">This copy for</b>
+              <label><input type="checkbox" class="dnFor" value="b"> Borrower</label>
+              <label id="dnForC"><input type="checkbox" class="dnFor" value="c"> Co-borrower</label>
+              <label id="dnForG"><input type="checkbox" class="dnFor" value="g"> Guarantor</label>
+              <span style="font-size:11.5px;color:var(--grey);">Ticked boxes print as ☑; leave blank to tick by hand.</span></div>
+          </div>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px;">
             <button class="btn btn-ghost" onclick="defPreview()">👁 Preview</button>
             <button class="btn btn-primary" onclick="defPreview()">🖨 Prepare / Print</button>

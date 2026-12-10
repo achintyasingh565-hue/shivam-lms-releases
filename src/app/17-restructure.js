@@ -192,9 +192,9 @@
        rights. {loan_para} is built from the loan record (amount, date, EMI). */
     if(lang==='hi'){
       var conHi = type==='final'
-        ? '4. यह अंतिम सूचना है। निर्धारित अवधि में उक्त राशि का भुगतान न होने पर, ऋण अनुबंध की शर्तों के अनुसार सम्पूर्ण बकाया राशि {outstanding} तत्काल देय हो जाएगी तथा हम आपको बिना किसी अन्य सूचना के उसकी वसूली हेतु विधि अनुसार कानूनी कार्यवाही आरंभ करेंगे, जिसमें प्रतिभूति का प्रवर्तन तथा जमानतदार (यदि कोई हो) के विरुद्ध कार्यवाही सम्मिलित है। इसके समस्त व्यय एवं परिणामों का उत्तरदायित्व आपका होगा।'
-        : '4. कृपया ध्यान दें कि निर्धारित अवधि में भुगतान न करने पर हम ऋण अनुबंध की शर्तों के अनुसार सम्पूर्ण बकाया राशि {outstanding} की माँग करने तथा उसकी वसूली हेतु विधि अनुसार उचित कानूनी कार्यवाही आरंभ करने के लिए विवश होंगे, जिसमें प्रतिभूति का प्रवर्तन तथा जमानतदार (यदि कोई हो) के विरुद्ध कार्यवाही सम्मिलित है। इसके समस्त व्यय एवं परिणामों का उत्तरदायित्व आपका होगा।';
-      return 'महोदय/महोदया {name},\n\n'
+        ? '4. यह अंतिम सूचना है। निर्धारित अवधि में उक्त राशि का भुगतान न होने पर, ऋण अनुबंध की शर्तों के अनुसार सम्पूर्ण बकाया राशि {outstanding} तत्काल देय हो जाएगी तथा हम आपको बिना किसी अन्य सूचना के उसकी वसूली हेतु विधि अनुसार कानूनी कार्यवाही आरंभ करेंगे{recourse}। इसके समस्त व्यय एवं परिणामों का उत्तरदायित्व आपका होगा।'
+        : '4. कृपया ध्यान दें कि निर्धारित अवधि में भुगतान न करने पर हम ऋण अनुबंध की शर्तों के अनुसार सम्पूर्ण बकाया राशि {outstanding} की माँग करने तथा उसकी वसूली हेतु विधि अनुसार उचित कानूनी कार्यवाही आरंभ करने के लिए विवश होंगे{recourse}। इसके समस्त व्यय एवं परिणामों का उत्तरदायित्व आपका होगा।';
+      return '{salute},\n\n'
         +'1. {loan_para}\n\n'
         +'2. आपने दिनांक {due} से देय किस्त का भुगतान नहीं किया है, जो उक्त शर्तों का उल्लंघन है, तथा आपका खाता {dpd} दिनों से अतिदेय है। हमारे लेखा अभिलेखों के अनुसार दिनांक {date} को आपके ऋण खाते की स्थिति इस प्रकार है:\n\n{amounts_table}\n\n'
         +'3. अतः आपसे माँग की जाती है कि इस सूचना की तिथि से {days} दिनों के भीतर, अर्थात {deadline} तक, अतिदेय राशि {arrears} का भुगतान कर उक्त ऋण खाते को नियमित करें। भुगतान हमारे कार्यालय में, अपना ऋण खाता संख्या अंकित करते हुए, रसीद के विरुद्ध किया जा सकता है।\n\n'
@@ -203,9 +203,9 @@
         +'यह सूचना ऋण अनुबंध एवं प्रचलित विधि के अंतर्गत हमारे अन्य सभी अधिकारों एवं उपचारों पर प्रतिकूल प्रभाव डाले बिना जारी की जा रही है, जो स्पष्ट रूप से सुरक्षित हैं। किसी भी स्पष्टीकरण अथवा भुगतान व्यवस्था हेतु कृपया हमारे कार्यालय ({firmphone}) से संपर्क करें।';
     }
     var con = type==='final'
-      ? '4. This is a FINAL NOTICE. If the said amount is not paid within the period stated above, the entire outstanding amount of {outstanding} shall, in accordance with the terms of the loan agreement, become payable forthwith, and we shall initiate legal proceedings for its recovery without any further notice to you, including enforcement of the security and action against the guarantor(s), if any, entirely at your risk as to costs and consequences.'
-      : '4. Please take notice that if you fail to make the said payment within the period stated above, we shall be constrained, in accordance with the terms of the loan agreement, to recall the entire outstanding amount of {outstanding} and to initiate appropriate legal proceedings for its recovery, including enforcement of the security and action against the guarantor(s), if any, entirely at your risk as to costs and consequences.';
-    return 'Dear {name},\n\n'
+      ? '4. This is a FINAL NOTICE. If the said amount is not paid within the period stated above, the entire outstanding amount of {outstanding} shall, in accordance with the terms of the loan agreement, become payable forthwith, and we shall initiate legal proceedings for its recovery without any further notice to you{recourse}, entirely at your risk as to costs and consequences.'
+      : '4. Please take notice that if you fail to make the said payment within the period stated above, we shall be constrained, in accordance with the terms of the loan agreement, to recall the entire outstanding amount of {outstanding} and to initiate appropriate legal proceedings for its recovery{recourse}, entirely at your risk as to costs and consequences.';
+    return 'Dear {salute},\n\n'
       +'1. {loan_para}\n\n'
       +'2. You have failed to pay the instalment that fell due on {due}, in breach of the said terms, and the account has remained overdue for {dpd} days. As per our books of account, the position of your loan account as on {date} is as follows:\n\n{amounts_table}\n\n'
       +'3. You are therefore hereby called upon to pay the overdue amount of {arrears} within {days} days from the date of this notice, i.e. on or before {deadline}, and to regularise the said loan account. Payment may be made at our office, quoting your loan account number, against a proper receipt.\n\n'
@@ -214,6 +214,32 @@
       +'This notice is issued without prejudice to all our other rights and remedies under the loan agreement and applicable law, which are expressly reserved. For any clarification or to discuss repayment, please contact our office at {firmphone}.';
   }
   /* "You had availed a loan of ₹50,000 on 11 September 2025 under Loan A/C …, repayable in 12 monthly instalments of ₹5,416 …" */
+  /* "This copy for": offer Co-borrower / Guarantor only when they are on the notice */
+  window.dnForSync=function(){
+    [['dnCoOn','dnForC','dnCoBox'],['dnGOn','dnForG','dnGBox']].forEach(function(x){
+      var box=$(x[2]); if(box && box.style.display==='none' && $(x[0])) $(x[0]).checked=false;   // not on this loan: never included
+      var on=!!($(x[0])&&$(x[0]).checked), lab=$(x[1]); if(!lab) return; lab.style.display=on?'':'none'; if(!on){ var i=lab.querySelector('input'); if(i) i.checked=false; } });
+  };
+  /* what recovery can reach: the security only if the loan is secured, the guarantor only if there is one */
+  function _dnRecourse(d){
+    var hi=window._dnLang==='hi', sec=!!d.secured, g=!!d.g;
+    if(!sec && !g) return '';
+    if(hi) return ', जिसमें '+(sec?'प्रतिभूति का प्रवर्तन':'')+(sec&&g?' तथा ':'')+(g?'जमानतदार के विरुद्ध कार्यवाही':'')+' सम्मिलित है';
+    return ', including '+(sec?'enforcement of the security':'')+(sec&&g?' and ':'')+(g?'action against the guarantor':'');
+  }
+  /* ☑ for the options ticked on the form, ☐ for the rest (to tick by hand) */
+  function _dnBoxes(on, opts){ on=on||[]; return opts.map(function(o){ return (on.indexOf(o[0])>=0?'☑ ':'☐ ')+o[1]; }).join(' &nbsp;'); }
+  /* who else is liable: named in paragraph 1, so the guarantee and the co-borrower's liability are invoked in writing */
+  function _dnPartiesLine(d){
+    if(!d.co && !d.g) return '';
+    var hi=window._dnLang==='hi', co=d.co?esc(d.co.name):'', g=d.g?esc(d.g.name):'';
+    if(hi){
+      var s=' '+(d.co?(co+' इस ऋण में सह-उधारकर्ता '+(d.g?'हैं तथा ':'हैं')):'')+(d.g?(g+' ने इसके पुनर्भुगतान की जमानत दी है'):'');
+      return s+'; अतः उधारकर्ता'+(d.co?', सह-उधारकर्ता':'')+(d.g?' एवं जमानतदार':'')+' इस सूचना में माँगी गई राशि के लिए संयुक्त रूप से एवं पृथक-पृथक उत्तरदायी हैं, तथा यह सूचना आप सभी को संबोधित है।';
+    }
+    var who=[d.co?(co+' is a co-borrower of the said loan'):'', d.g?(g+' stood as guarantor for its repayment'):''].filter(Boolean).join(', and ');
+    return ' '+who+'. The borrower'+(d.co?', the co-borrower':'')+(d.g?' and the guarantor':'')+' are jointly and severally liable for the amounts demanded in this notice, and this notice is addressed to each of you.';
+  }
   function _dnLoanPara(d){
     var hi=window._dnLang==='hi', P=Number(d.principal)||0;
     if(d.io){
@@ -266,7 +292,9 @@
     var map={ '{name}':esc(d.name||''), '{acno}':esc(d.acno||''), '{date}':_dnLong(d.today), '{deadline}':deadline,
       '{days}':String(d.days), '{arrears}':rupee(d.arrears), '{outstanding}':rupee(d.out), '{principal}':rupee(Number(d.principal)||0),
       '{dpd}':String(d.dpd>0?d.dpd:0), '{due}':(d.due?_dnLong(d.due):'—'), '{address}':esc(d.addr||''), '{phone}':esc(d.phone||''),
-      '{loan_para}':_dnLoanPara(d), '{disb}':(d.disb?_dnLong(d.disb):'—'), '{emi}':(d.emi?rupee(d.emi):'—'), '{tenure}':String(d.tenure||''),
+      '{loan_para}':_dnLoanPara(d)+_dnPartiesLine(d),
+      '{recourse}':_dnRecourse(d),
+      '{salute}':((d.co||d.g)?(window._dnLang==='hi'?'महोदय/महोदया':'Sir / Madam'):((window._dnLang==='hi'?'महोदय/महोदया ':'')+esc(d.name||''))), '{disb}':(d.disb?_dnLong(d.disb):'—'), '{emi}':(d.emi?rupee(d.emi):'—'), '{tenure}':String(d.tenure||''),
       '{firmphone}':esc(String((FIRM()||{}).phones||'').split(/[,\/]/)[0].trim()) };
     var txt=String(tpl);
     Object.keys(map).forEach(function(k){ txt=txt.split(k).join(map[k]); });
@@ -314,6 +342,7 @@
       +'#defBody .dn-foot2{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-top:12px;}'
       +'#defBody .dn-foot2 .dn-sign{text-align:center;min-width:170px;}#defBody .dn-foot2 .dn-sign img{margin:6px auto 2px !important;}'
       +'#defBody .dn-dlv{font-size:10.5px;color:#555;margin-bottom:5px;}'
+      +'#defBody .dn-np{font-size:12.5px;margin-top:2px;}#defBody .dn-np i{color:#555;font-style:normal;font-weight:600;}'
       +'#defBody .dn-ack{flex:1;max-width:58%;border:1px dashed #999;padding:7px 10px;font-size:11px;color:#333;}#defBody .dn-ack span{display:block;margin-top:14px;}'
       +'#defBody .dn-refrow{display:flex;justify-content:space-between;font-size:12.5px;margin:2px 0 12px;}'
       +'#defBody .dn-meta{margin:6px 0 12px;font-size:13px;}'
@@ -348,6 +377,8 @@
       +'.dn-foot2 .sign{margin-top:0;text-align:center;min-width:190px;}'
       +'.dn-foot2 .sign img{margin:6px auto 2px !important;}'
       +'.dn-dlv{font-size:10.5px;color:#555;margin-bottom:5px;}'
+      +'.dn-np{font-size:11.5px;line-height:1.45;margin:2px 0 0 0;}.dn-np i{color:#555;font-style:normal;font-weight:600;}'
+      +'.dn-ack span.dn-by{margin-top:6px;font-size:10.5px;}'
       +'.dn-ack{flex:1;max-width:58%;border:1px dashed #999;padding:7px 10px;font-size:11px;color:#333;}.dn-ack span{display:block;margin-top:16px;}'
       +'.foot{margin-top:14px;font-size:11px;color:#555;font-style:italic;text-align:center;border-top:1px solid #c8a02a;padding-top:6px;}'
       +'</style></head><body>'
@@ -399,6 +430,15 @@
              :{to:'To,',mob:'Mobile: ',refL:'Ref:',dateL:'Date:',sub:'Subject: ',acct:' — Loan Account No. ',forSig:'For <b>Shivam Enterprises</b>',signer:'Authorised Signatory'};
     var relLine=(d.relname?('<br>'+esc(_dnRelLabel(d.relation))+' '+esc(d.relname)):'');
     var toBlock='<div class="dn-meta"><b>'+L.to+'</b><br>'+esc(d.name||'')+relLine+(d.addr?('<br>'+esc(String(d.addr)).replace(/\n/g,'<br>')):'')+(d.phone?('<br>'+L.mob+esc(d.phone)):'')+'</div>';
+    /* with a co-borrower or guarantor, the notice is addressed to each of them, numbered */
+    if(d.co||d.g){
+      var R=hi?{b:'उधारकर्ता',c:'सह-उधारकर्ता',g:'जमानतदार'}:{b:'Borrower',c:'Co-borrower',g:'Guarantor'};
+      var one=function(n,nm,rel,addr,ph,role){ return '<div class="dn-np"><b>'+n+'. '+esc(nm)+'</b>'+(rel?(', '+rel):'')+(addr?(', '+esc(String(addr)).replace(/\n/g,', ')):'')+(ph?(', '+L.mob+esc(ph)):'')+' <i>— '+role+'</i></div>'; };
+      var k=1, rows=one(k++, d.name||'', d.relname?(esc(_dnRelLabel(d.relation))+' '+esc(d.relname)):'', d.addr, d.phone, R.b);
+      if(d.co) rows+=one(k++, d.co.name, d.co.rel?((hi?'उधारकर्ता के ':'')+esc(d.co.rel)+(hi?'':' of the borrower')):'', d.co.addr, d.co.phone, R.c);
+      if(d.g) rows+=one(k++, d.g.name, d.g.relname?((hi?'पिता/पति: ':'father / husband: ')+esc(d.g.relname)):'', d.g.addr, d.g.phone, R.g);
+      toBlock='<div class="dn-meta"><b>'+L.to+'</b>'+rows+'</div>';
+    }
     return ''
       +'<div class="dn-wp">'+(hi?'बिना पूर्वाग्रह के':'WITHOUT PREJUDICE')+'</div>'
       +'<div class="dn-refrow"><span><b>'+L.refL+'</b> '+esc(ref)+'</span><span><b>'+L.dateL+'</b> '+_dnLong(d.today)+'</span></div>'
@@ -406,8 +446,9 @@
       +'<div class="dn-sub"><b>'+L.sub+(hi?((d.type==='final'?'अंतिम माँग — ':'')+'अतिदेय राशि के भुगतान हेतु माँग'):((d.type==='final'?'Final demand':'Demand')+' for payment of the overdue amount'))+L.acct+esc(d.acno||'')+'</b></div>'
       +_dnFill(_dnGetTpl(d.type, window._dnLang), d)
       /* the borrower's acknowledgement beside the firm's signature: proof of delivery on the same page */
-      +'<div class="dn-foot2"><div class="dn-ack"><div class="dn-dlv">'+(hi?'भेजने का माध्यम: ☐ हस्त प्रदत्त ☐ रजिस्टर्ड डाक (ए.डी.) ☐ स्पीड पोस्ट ☐ व्हाट्सएप':'Sent by: ☐ Hand delivery ☐ Regd. Post A.D. ☐ Speed Post ☐ WhatsApp')+'</div>'
+      +'<div class="dn-foot2"><div class="dn-ack"><div class="dn-dlv">'+(hi?'भेजने का माध्यम: ':'Sent by: ')+_dnBoxes(d.sent, hi?[['hand','हस्त प्रदत्त'],['regd','रजिस्टर्ड डाक (ए.डी.)'],['speed','स्पीड पोस्ट'],['wa','व्हाट्सएप']]:[['hand','Hand delivery'],['regd','Regd. Post A.D.'],['speed','Speed Post'],['wa','WhatsApp']])+'</div>'
       +(hi?'<b>प्राप्ति स्वीकृति</b> — मुझे इस सूचना की मूल प्रति प्राप्त हुई।':'<b>Acknowledgement</b> — I have received the original of this notice.')
+      +((d.co||d.g||(d.forWho&&d.forWho.length))?('<span class="dn-by">'+(hi?'प्राप्तकर्ता: ':'Received by: ')+_dnBoxes(d.forWho, [['b',hi?'उधारकर्ता':'Borrower']].concat(d.co?[['c',hi?'सह-उधारकर्ता':'Co-borrower']]:[], d.g?[['g',hi?'जमानतदार':'Guarantor']]:[]))+'</span>'):'')
       +'<span>'+(hi?'हस्ताक्षर':'Signature')+' ________________ &nbsp; '+(hi?'दिनांक':'Date')+' __________</span></div>'
       +'<div class="dn-sign">'+L.forSig+_dnSig()+'<br>'+L.signer+'</div></div>';
   }
@@ -420,11 +461,18 @@
       name:v('dnName').trim(), relation:v('dnRel')||'son of', relname:v('dnRelname').trim(), addr:v('dnAddr'), phone:v('dnPhone').trim(),
       acno:v('dnAcno').trim(), principal:num('dnPrincipal'), out:num('dnOut'), arrears:num('dnArr'), due:due };
     d.dpd = (v('dnDpd')!=='') ? (parseInt(v('dnDpd'),10)||0) : (due?_dnDays(due, today):0);
+    var _on=function(id){ var e=$(id); return !!(e && e.checked); };
+    d.co = (_on('dnCoOn') && v('dnCoName').trim()) ? { name:v('dnCoName').trim(), rel:v('dnCoRel').trim(), addr:v('dnCoAddr').trim(), phone:v('dnCoPhone').trim() } : null;
+    d.g  = (_on('dnGOn') && v('dnGName').trim()) ? { name:v('dnGName').trim(), relname:v('dnGRel').trim(), addr:v('dnGAddr').trim(), phone:v('dnGPhone').trim() } : null;
+    /* delivery: how it was sent, and whose copy this is — ticked ones print as ☑ */
+    var _vals=function(cls){ return [].slice.call(document.querySelectorAll('.'+cls)).filter(function(e){ return e.checked; }).map(function(e){ return e.value; }); };
+    d.sent=_vals('dnSent'); d.forWho=_vals('dnFor');
     /* the picked loan supplies the facts the notice recites: date of the loan, EMI, tenure */
     try{
       var _lid=v('defPick'), _l=_lid?(loans||[]).find(function(x){ return x.id===_lid; }):null;
       if(_l && (!d.acno || String(_l.acno||'')===d.acno)){
         d.disb=_l.disb||''; d.emi=_l.interestOnly?0:Math.round(Number(_l.emi)||0); d.tenure=_l.interestOnly?0:Math.round(Number(_l.tenure)||0); d.loanId=_l.id;
+        d.secured=!!_l.secured;
         d.io=!!_l.interestOnly; d.mint=_l.interestOnly?Math.round((Number(_l.principal)||0)*(Number(_l.rate)||0)/100):0;
       }
     }catch(e){}
@@ -435,11 +483,23 @@
     s('dnName', l.name||''); s('dnRel', l.reltype||'son of'); s('dnRelname', l.relname||''); s('dnAddr', l.addr||''); s('dnPhone', l.phone||'');
     s('dnAcno', l.acno||''); s('dnPrincipal', Math.round(Number(l.principal)||0)); s('dnOut', Math.round(_dnOut(l))); s('dnArr', Math.round(Number(l.arrears)||0));
     s('dnDue', l.due||''); s('dnDpd', l.due?_dnDays(l.due,t):0); if($('dnDate')&&!$('dnDate').value) s('dnDate', t);
+    /* co-borrower and guarantor from the loan: included by default when the loan has them */
+    s('dnCoName', l.coname||''); s('dnCoRel', l.corel||''); s('dnCoAddr', l.coaddr||''); s('dnCoPhone', l.cophone||'');
+    s('dnGName', l.gname||''); s('dnGRel', l.grelname||''); s('dnGAddr', l.gaddr||''); s('dnGPhone', l.gphone||'');
+    if($('dnCoOn')) $('dnCoOn').checked=!!String(l.coname||'').trim();
+    if($('dnGOn')) $('dnGOn').checked=!!String(l.gname||'').trim();
+    /* show only who this loan actually has: nothing, the co-borrower, the guarantor, or both */
+    var _hasCo=!!String(l.coname||'').trim(), _hasG=!!String(l.gname||'').trim();
+    if($('dnCoBox')) $('dnCoBox').style.display=_hasCo?'':'none';
+    if($('dnGBox')) $('dnGBox').style.display=_hasG?'':'none';
+    if($('dnPartiesSum')) $('dnPartiesSum').textContent=(_hasCo&&_hasG?'Co-borrower & guarantor':(_hasCo?'Co-borrower':'Guarantor'))+' — send '+(_hasCo&&_hasG?'them':(_hasCo?'the co-borrower':'the guarantor'))+' the same notice';
+    if($('dnParties')){ $('dnParties').style.display=(_hasCo||_hasG)?'':'none'; $('dnParties').open=(_hasCo||_hasG); }
+    window.dnForSync();
     var ps=$('defPick'); if(ps) ps.value=l.id;
   }
   window.defPickBorrower=function(id){ if(!id) return; var l=(loans||[]).find(function(x){return x.id===id;}); if(!l){ toast('Loan not found'); return; } try{ recomputeLoan(l); }catch(e){} _dnFillForm(l); toast('Loaded '+(l.name||'')+' — review, then Preview'); };
   window.defPreview=function(){ var d=_dnFormData(); if(!d.name){ toast('Enter or select a borrower first'); return; } window._defData=d; $('defBody').innerHTML=_dnPreview(d); $('defOverlay').classList.add('show'); };
-  window.defReset=function(){ ['dnName','dnRelname','dnAddr','dnPhone','dnAcno','dnPrincipal','dnOut','dnArr','dnDue','dnDpd'].forEach(function(id){ var e=$(id); if(e) e.value=''; }); if($('dnDate')) $('dnDate').value=_dnIso(); if($('dnDays')) $('dnDays').value=7; if($('defPick')) $('defPick').value=''; if($('dnRel')) $('dnRel').value='son of'; };
+  window.defReset=function(){ [].forEach.call(document.querySelectorAll('.dnSent,.dnFor'), function(e){ e.checked=false; }); setTimeout(function(){ try{ ['dnCoBox','dnGBox','dnParties'].forEach(function(id){ var e=$(id); if(e) e.style.display='none'; }); window.dnForSync(); }catch(e){} },0); ['dnCoOn','dnGOn'].forEach(function(id){ var e=$(id); if(e) e.checked=false; }); ['dnName','dnRelname','dnAddr','dnPhone','dnAcno','dnPrincipal','dnOut','dnArr','dnDue','dnDpd','dnCoName','dnCoRel','dnCoAddr','dnCoPhone','dnGName','dnGRel','dnGAddr','dnGPhone'].forEach(function(id){ var e=$(id); if(e) e.value=''; }); if($('dnDate')) $('dnDate').value=_dnIso(); if($('dnDays')) $('dnDays').value=7; if($('defPick')) $('defPick').value=''; if($('dnRel')) $('dnRel').value='son of'; };
   window.setDnType=function(val){ window._dnType=(val==='final')?'final':'demand'; var seg=$('defTypeSeg'); if(seg){ [].forEach.call(seg.children, function(b){ b.classList.toggle('active', b.dataset.dnt===window._dnType); }); } if(window._defData && $('defOverlay').classList.contains('show')){ window._defData.type=window._dnType; $('defBody').innerHTML=_dnPreview(window._defData); } };
   // There are two language selectors (the form on the notice page and the one inside
   // the preview modal) — keep BOTH in sync so their highlight never disagrees.

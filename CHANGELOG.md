@@ -9,6 +9,19 @@ charged, and the instalment itself moves forward, extending the schedule.
 
 ---
 
+## 2.44.0
+
+**Default notice — co-borrower, guarantor, delivery.**
+- The notice can be addressed to the co-borrower and / or guarantor as well,
+  numbered under "To,". Only the people the loan actually has appear — on the
+  form and on the notice. Paragraph 1 names them and states they are jointly
+  and severally liable.
+- Paragraph 4 mentions enforcement of the security only for a secured loan,
+  and action against the guarantor only when there is one.
+- "Sent by" and "This copy for" tick boxes on the form; ticked ones print as ☑.
+
+---
+
 ## 2.43.0
 
 **Default notice — formal wording.**

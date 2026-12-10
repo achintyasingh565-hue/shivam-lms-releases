@@ -25,7 +25,22 @@ const path = require('path');
       await new Promise((r) => setTimeout(r, 500));
       const fr = [...document.querySelectorAll('iframe')].pop(); const h = fr.contentDocument.documentElement.outerHTML; fr.remove(); return h;
     };
-    return { en: await grab('X1', 'en', 'demand'), fin: await grab('X1', 'en', 'final'), hi: await grab('X1', 'hi', 'demand'), io: await grab('X2', 'en', 'demand') };
+    const base = { type: 'Personal', principal: 50000, rate: 2.5, tenure: 12, emi: 5416, disb: '2025-09-11', payments: [], status: 'Active', addr: 'Lucknow', phone: '9' };
+    loans.push(Object.assign({ id: 'G1', name: 'Mr. Only Guarantor', acno: 'A2', gname: 'Mr. Guar', grelname: 'Mr. GF', gaddr: 'Kanpur', gphone: '8' }, base),
+               Object.assign({ id: 'CG', name: 'Mr. Both', acno: 'A3', secured: true, coname: 'Mrs. Co', corel: 'wife', coaddr: 'Lucknow', gname: 'Mr. Guar2' }, base));
+    try { recomputeAll(); } catch (e) {} try { renderDefaults(); } catch (e) {}
+    const vis = (id) => { const e = document.getElementById(id); return !!e && e.style.display !== 'none'; };
+    const form = {};
+    ['X1', 'G1', 'CG'].forEach((id) => { defPickBorrower(id); form[id] = [vis('dnParties'), vis('dnCoBox'), vis('dnGBox'), vis('dnForC'), vis('dnForG')]; });
+    const r = { en: await grab('X1', 'en', 'demand'), fin: await grab('X1', 'en', 'final'), hi: await grab('X1', 'hi', 'demand'), io: await grab('X2', 'en', 'demand'),
+      g1: await grab('G1', 'en', 'demand'), form };
+    // both, with "Regd. Post" and "copy for Guarantor" ticked
+    setDnLang('en'); setDnType('demand'); defPickBorrower('CG');
+    document.querySelector('.dnSent[value="regd"]').checked = true; document.querySelector('.dnFor[value="g"]').checked = true;
+    defPreview(); printDefaultDoc(); await new Promise((res) => setTimeout(res, 500));
+    const fr = [...document.querySelectorAll('iframe')].pop(); r.cg = fr.contentDocument.documentElement.outerHTML; fr.remove();
+    defReset();
+    return r;
   });
   let fails = 0;
   const chk = (label, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) fails++; console.log((ok ? '  PASS  ' : '  FAIL  ') + label + (ok ? '' : '\n        got  ' + JSON.stringify(got) + '\n        want ' + JSON.stringify(want))); };
@@ -40,11 +55,17 @@ const path = require('path');
   chk('no bank or payment details in a formal notice', /Bank details|IFSC|UPI|@okaxis|@axisbank|926020030149552/.test(en + fin + hi), false);
   chk('delivery and acknowledgement box', /Sent by: ☐ Hand delivery/.test(en) && /I have received the original of this notice/.test(en), true);
   chk('Hindi: numbered, Hindi dates', /1\. आपने दिनांक 11 सितंबर 2025 को/.test(hi) && /प्राप्ति स्वीकृति/.test(hi) && /बिना पूर्वाग्रह के/.test(hi), true);
+  const g1 = t(out.g1), cg = t(out.cg.replace(/&nbsp;/g, ' '));
+  chk('form shows only who the loan has: none / guarantor / both', out.form, { X1: [false, false, false, false, false], G1: [true, false, true, false, true], CG: [true, true, true, true, true] });
+  chk('no co-borrower or guarantor: borrower only, no guarantor or security clause', [/Dear Mr\. Test Borrower/.test(en), /Co-borrower|guarantor/i.test(en), /recovery, entirely at your risk/.test(en)], [true, false, true]);
+  chk('guarantor only: named, numbered, no co-borrower', [/2\. Mr\. Guar/.test(g1), /Guarantor/.test(g1), /Co-borrower|co-borrower/.test(g1), /Dear Sir \/ Madam/.test(g1), /including action against the guarantor, entirely/.test(g1)], [true, true, false, true, true]);
+  chk('both: jointly and severally liable; secured loan names the security', [/jointly and severally liable/.test(cg), /including enforcement of the security and action against the guarantor/.test(cg)], [true, true]);
+  chk('ticks from the app print as ☑', [/Sent by: ☐ Hand delivery ☑ Regd\. Post A\.D\./.test(cg), /Received by: ☐ Borrower ☐ Co-borrower ☑ Guarantor/.test(cg)], [true, true]);
   chk('byaj loan: monthly interest, principal in full', /on which interest of ₹2,000 is payable every month and the principal is repayable in full/.test(io), true);
   // one A4 page
   let pages = [];
-  for (const k of ['en', 'fin', 'hi']) { await p.setContent(out[k]); await p.waitForTimeout(150); const pdf = await p.pdf({ format: 'A4', margin: { top: '10mm', bottom: '10mm', left: '10mm', right: '10mm' } }); pages.push((pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length); }
-  chk('each fits one A4 page', pages, [1, 1, 1]);
+  for (const k of ['en', 'fin', 'hi', 'cg']) { await p.setContent(out[k]); await p.waitForTimeout(150); const pdf = await p.pdf({ format: 'A4', margin: { top: '10mm', bottom: '10mm', left: '10mm', right: '10mm' } }); pages.push((pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length); }
+  chk('each fits one A4 page', pages, [1, 1, 1, 1]);
   chk('no page errors', errs, []);
   console.log(fails ? '\n  ❌ NOTICE WORDING FAILED' : '\n  ✅ NOTICE WORDING CHECKS PASS');
   await b.close();
