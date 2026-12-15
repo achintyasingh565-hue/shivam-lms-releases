@@ -9,6 +9,36 @@ charged, and the instalment itself moves forward, extending the schedule.
 
 ---
 
+## 2.46.1
+
+- Loan File: the revenue-stamp box on the promissory note is removed (the
+  stamp is on the loan disbursement booklet).
+
+---
+
+## 2.46.0
+
+**Loan File — formal agreement, secured and unsecured.**
+- The agreement follows the loan's Loan Security setting. An unsecured loan no
+  longer recites a mortgage, property covenants or sale of property: it is
+  titled "(Unsecured Loan)", its security section says "Nil", and page 4 is a
+  "Loan Declaration Letter".
+- Rewritten in formal style for both: parties (First / Second / Third Part),
+  recitals, 14 headed clauses — loan (with processing charges retained),
+  flat interest, repayment, mode of payment and appropriation, delayed payment
+  (instalment carried to the end), events of default, consequences, security /
+  nature of loan, borrower's covenants, continuing guarantee, notices (SMS /
+  WhatsApp), assignment, arbitration (Arbitration and Conciliation Act 1996,
+  Lucknow), stamp duty — and an attestation clause.
+- Secured: equitable mortgage by deposit of title deeds, the deeds standing as
+  continuing security for all the borrower's loans; full Schedule of Property
+  (boundaries, title documents); page 4 is a "Declaration & Memorandum of
+  Deposit of Title Deeds" listing the deeds, with a receipt line.
+- Every page of a multi-page document keeps its margins; the cover stays
+  full-bleed.
+
+---
+
 ## 2.45.0
 
 **GST invoices — the customer's State, address required, test invoices deletable.**

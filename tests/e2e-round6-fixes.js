@@ -376,7 +376,8 @@ console.log('\n--- Gemini 7 — document dates do not slip a day in IST ---');
   const LD = R('src/app/10-loan-documents.js');
   chk('the loan file anchors every parse to local midnight',
     /new Date\(l\.disb\)(?!\+)/.test(LF.replace(/new Date\(l\.disb\+'T00:00:00'\)/g, '')), false);
-  chk('  six of them', (LF.match(/new Date\(l\.disb\+'T00:00:00'\)/g) || []).length, 6);
+  // 2.46.0: the agreement date is parsed once (dd / mon / yy); the cover, schedule and promissory note use it
+  chk('  every remaining parse is at local midnight', (LF.match(/new Date\(l\.disb\s*\+\s*'T00:00:00'\)/g) || []).length >= 1 && !/new Date\(l\.disb\)/.test(LF), true);
   chk('the letterhead date is anchored too',
     /new Date\(\$\('h_date'\)\.value\+'T00:00:00'\)/.test(LD), true);
 

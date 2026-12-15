@@ -96,7 +96,7 @@ chk('letterhead still measures rather than hard-coding a target',
 
 // --- 4. Documents I did not need to touch must stay exactly as they shipped.
 const lf = fs.readFileSync(path.join(root, 'src/app/31-loan-file.js'), 'utf8');
-chk('loan-file booklet cover is unchanged', /\.cover-sheet\{padding:0;min-height:296mm;height:296mm/.test(lf), true);
+chk('loan-file booklet cover is unchanged (full-bleed on its own named page)', /\.cover-sheet\{page:cover;padding:0;min-height:296mm;height:296mm/.test(lf) && /@page cover\{size:A4;margin:0;\}/.test(lf), true);
 const wl = fs.readFileSync(path.join(root, 'src/app/26-welcome-letter.js'), 'utf8');
 chk('welcome-letter cover is unchanged', /min-height:248mm;"/.test(wl), true);
 chk('loan-documents cover is unchanged', /\.cover-page\{width:auto; border:5px solid #111;\}/.test(printBlock), true);

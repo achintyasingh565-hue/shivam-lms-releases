@@ -65,16 +65,17 @@ console.log('--- the shared wording helpers ---');
 console.log('\n--- Loan File: clause 2 of the agreement ---');
 {
   const LF = R('src/app/31-loan-file.js');
-  chk('a byaj clause exists', /l\.interestOnly\s*\n?\s*\?\s*\('<li>The Borrower shall pay interest on the Loan/.test(LF), true);
-  chk('  it names the monthly interest', /pay interest on the Loan at Rs\. ' \+ fv\(_r\(l\.emi\)\) \+ ' per month/.test(LF), true);
+  // 2.46.0: formal agreement — clause 3 "Repayment" (byaj / EMI), as one ternary
+  chk('a byaj clause exists', /l\.interestOnly\s*\n?\s*\?\s*\('<li><b>Repayment\.<\/b> The Borrower shall pay interest of Rs\./.test(LF), true);
+  chk('  it names the monthly interest', /shall pay interest of Rs\. ' \+ fv\(_r\(l\.emi\)\) \+ ' every month/.test(LF), true);
   chk('  it says what ends the loan', /until the principal sum of Rs\. ' \+ fv\(_r\(l\.principal\)\) \+ ' is repaid in full/.test(LF), true);
   chk('  it states the principal does not reduce',
-    /principal shall remain due and payable in full and shall not stand reduced by any payment of interest/.test(LF), true);
+    /principal shall remain payable in full and shall not stand reduced by any payment of interest/.test(LF), true);
   chk('  the EMI clause is still there for ordinary loans',
-    /repay the Loan with interest in ' \+ fv\(l\.tenure\) \+ ' monthly instalments/.test(LF), true);
+    /repay the Loan with interest in ' \+ fv\(l\.tenure\) \+ ' equated monthly instalments/.test(LF), true);
 
   // the clause is a single ternary, so exactly one of the two is ever emitted
-  const seg = LF.slice(LF.indexOf('+ (l.interestOnly'), LF.indexOf('<li>As and by way of security'));
+  const st = LF.indexOf("? ('<li><b>Repayment.</b>"), seg = LF.slice(st, LF.indexOf("<li><b>Mode of payment.</b>", st));
   chk('  exactly one clause is emitted', (seg.match(/<li>/g) || []).length, 2);
 }
 

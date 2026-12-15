@@ -79,7 +79,7 @@ chk('guarantor address (was missing)', appPage.includes('45, Mahanagar, Lucknow'
 chk('guarantor phone (was missing)', appPage.includes('9000000002'), true);
 
 console.log('\n--- loan agreement ---');
-const agrPara = (agrPage.match(/Memorandum of agreement[\s\S]*?hereinafter called the “Guarantor”/) || [''])[0];
+const agrPara = (agrPage.match(/THIS LOAN AGREEMENT is made[\s\S]*?hereinafter called the <b>“Guarantor”<\/b>/) || [''])[0];
 chk('guarantor name in the parties clause', agrPara.includes('Suresh Verma'), true);
 chk('guarantor father in the parties clause (was a blank line)', agrPara.includes('Mohan Verma'), true);
 chk('guarantor address in the parties clause (was a blank line)', agrPara.includes('45, Mahanagar, Lucknow'), true);
@@ -90,8 +90,8 @@ chk('father and address still present', pnPage.includes('Mohan Verma') && pnPage
 console.log('\n--- a detail left empty still prints a line to fill by hand ---');
 const bare = Object.assign({}, loan, { id: 'G2', grelname: '', gaddr: '' });
 const bareHtml = render(bare);
-const bareAgr = ((bareHtml.split('<section class="sheet">').find((p) => /LOAN AGREEMENT/.test(p)) || '').match(/Memorandum of agreement[\s\S]*?hereinafter called the “Guarantor”/) || [''])[0];
-chk('empty guarantor father -> blank line, not "undefined"', /Wife of Shri <span class="b bw"><\/span>/.test(bareAgr) && !/undefined/.test(bareHtml), true);
+const bareAgr = ((bareHtml.split('<section class="sheet">').find((p) => /LOAN AGREEMENT/.test(p)) || '').match(/THIS LOAN AGREEMENT is made[\s\S]*?hereinafter called the <b>“Guarantor”<\/b>/) || [''])[0];
+chk('empty guarantor father -> blank line, not "undefined"', /wife of Shri <span class="b bw"><\/span>/.test(bareAgr) && !/undefined/.test(bareHtml), true);
 
 console.log('\n--- the other places that carry the guarantor ---');
 chk('combining loans keeps the guarantor father and address', /'gname','gphone','grelname','gaddr'/.test(R('src/app/18-docgen.js')), true);
