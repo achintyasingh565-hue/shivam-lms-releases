@@ -9,6 +9,27 @@ charged, and the instalment itself moves forward, extending the schedule.
 
 ---
 
+## 2.45.0
+
+**GST invoices — the customer's State, address required, test invoices deletable.**
+- The customer's State and State code print under their address. The State is
+  read from the address (State name, U.P. / M.P., PIN code, or a big city);
+  if none is found, Uttar Pradesh (09) is assumed. Every city in UP is 09.
+- A customer in another State gets IGST 18% instead of CGST 9% + SGST 9% (same
+  total), and the place of supply is their State. The register, CSV and print
+  carry an IGST column and the place of supply. Changing a borrower's address
+  to another State reissues the invoice (credit note + new invoice).
+- No invoice without the borrower's address: saving such a loan says
+  "Tax invoice NOT issued — add the borrower's address", and the register
+  shows "Address missing".
+- Reports → GST Invoices: "delete" on the latest invoice of the year only
+  (administrator, two confirmations, logged) — for test or mistaken invoices.
+  Its number goes to the next invoice, so the series has no gap, and it does
+  not come back from a backup or the other computer. A real invoice is still
+  cancelled with a credit note.
+
+---
+
 ## 2.44.0
 
 **Default notice — co-borrower, guarantor, delivery.**

@@ -47,20 +47,68 @@
   function gstActive() { var c = gstCfg(); return !!(c.gstin && c.from); }
 
   /* ---------- arithmetic ---------- */
+  /* ---------- the customer's State (place of supply) ----------
+     For a customer without a GSTIN, the place of supply of a service is the
+     customer's location on record — their address. Same State as the firm:
+     CGST + SGST. Another State: IGST. The State is read from the address: its
+     name (or a common short form), else the PIN code, else a big city; if
+     nothing is found, the firm's own State is assumed. The city inside a State
+     makes no difference — every place in Uttar Pradesh is State code 09. */
+  var GST_STATES = { '01': 'Jammu and Kashmir', '02': 'Himachal Pradesh', '03': 'Punjab', '04': 'Chandigarh', '05': 'Uttarakhand', '06': 'Haryana',
+    '07': 'Delhi', '08': 'Rajasthan', '09': 'Uttar Pradesh', '10': 'Bihar', '11': 'Sikkim', '12': 'Arunachal Pradesh', '13': 'Nagaland', '14': 'Manipur',
+    '15': 'Mizoram', '16': 'Tripura', '17': 'Meghalaya', '18': 'Assam', '19': 'West Bengal', '20': 'Jharkhand', '21': 'Odisha', '22': 'Chhattisgarh',
+    '23': 'Madhya Pradesh', '24': 'Gujarat', '26': 'Dadra and Nagar Haveli and Daman and Diu', '27': 'Maharashtra', '29': 'Karnataka', '30': 'Goa',
+    '31': 'Lakshadweep', '32': 'Kerala', '33': 'Tamil Nadu', '34': 'Puducherry', '35': 'Andaman and Nicobar Islands', '36': 'Telangana', '37': 'Andhra Pradesh', '38': 'Ladakh' };
+  var ST_NAMES = [['09', /uttar\s*pradesh/i], ['09', /\bU\.\s?P\.?(?=\s|,|$)|(^|[\s,])UP(?=[\s,.-]|$)/], ['05', /uttarakhand|uttaranchal/i], ['10', /bihar/i], ['20', /jharkhand/i],
+    ['07', /\bdelhi\b/i], ['06', /haryana/i], ['03', /punjab/i], ['04', /chandigarh/i], ['02', /himachal/i], ['01', /jammu|kashmir/i], ['38', /ladakh/i],
+    ['08', /rajasthan/i], ['24', /gujarat/i], ['27', /maharashtra/i], ['30', /\bgoa\b/i], ['23', /madhya\s*pradesh/i], ['23', /\bM\.\s?P\.?(?=\s|,|$)/], ['22', /chhattisgarh|chattisgarh/i],
+    ['21', /odisha|orissa/i], ['19', /west\s*bengal/i], ['18', /assam/i], ['11', /sikkim/i], ['12', /arunachal/i], ['13', /nagaland/i], ['14', /manipur/i],
+    ['15', /mizoram/i], ['16', /tripura/i], ['17', /meghalaya/i], ['36', /telangana/i], ['37', /andhra\s*pradesh/i], ['29', /karnataka/i], ['32', /kerala/i],
+    ['33', /tamil\s*nadu/i], ['34', /puducherry|pondicherry/i], ['35', /andaman|nicobar/i], ['31', /lakshadweep/i], ['26', /dadra|daman|\bdiu\b/i]];
+  var ST_CITIES = [['07', /new delhi/i], ['27', /mumbai|pune|nagpur|thane/i], ['19', /kolkata|calcutta/i], ['10', /patna|gaya|muzaffarpur/i], ['05', /dehradun|haridwar|haldwani|rudrapur/i],
+    ['23', /bhopal|indore|gwalior|jabalpur/i], ['08', /jaipur|jodhpur|udaipur|kota\b/i], ['24', /ahmedabad|surat|vadodara/i], ['29', /bengaluru|bangalore|mysuru|mysore/i],
+    ['33', /chennai|coimbatore/i], ['36', /hyderabad|secunderabad/i], ['20', /ranchi|jamshedpur|dhanbad/i], ['06', /gurugram|gurgaon|faridabad/i]];
+  function _pinState(pin) {
+    var p = +String(pin).slice(0, 3), r = function (a, b) { return p >= a && p <= b; };
+    if (r(110, 110)) return '07'; if (r(121, 136)) return '06'; if (p === 160) return '04'; if (r(140, 159)) return '03'; if (r(171, 177)) return '02';
+    if (p === 194) return '38'; if (r(180, 193)) return '01';
+    if ([246, 248, 249, 263].indexOf(p) >= 0) return '05'; if (r(201, 285)) return '09';
+    if (r(301, 345)) return '08'; if (r(360, 396)) return '24'; if (p === 403) return '30'; if (r(400, 445)) return '27';
+    if (r(450, 488)) return '23'; if (r(490, 497)) return '22'; if (r(500, 509)) return '36'; if (r(515, 535)) return '37'; if (r(560, 591)) return '29';
+    if (p === 605) return '34'; if (r(600, 643)) return '33'; if (r(670, 695)) return '32';
+    if (p === 737) return '11'; if (p === 744) return '35'; if (r(700, 743)) return '19'; if (r(751, 770)) return '21'; if (r(781, 788)) return '18';
+    if (r(790, 792)) return '12'; if (r(793, 794)) return '17'; if (p === 795) return '14'; if (p === 796) return '15'; if (r(797, 798)) return '13'; if (p === 799) return '16';
+    if ([814, 815, 816, 822, 825, 826, 827, 828, 829, 831, 832, 833, 834, 835].indexOf(p) >= 0) return '20'; if (r(800, 855)) return '10';
+    return '';
+  }
+  function gstStateOf(addr) {
+    var c = gstCfg(), a = String(addr || '');
+    var hit = function (list) { for (var i = 0; i < list.length; i++) { if (list[i][1].test(a)) return list[i][0]; } return ''; };
+    var code = hit(ST_NAMES), how = 'name';
+    if (!code) { var pm = a.match(/(^|[^\d])([1-8]\d{2})\s?(\d{3})(?!\d)/); if (pm) { code = _pinState(pm[2] + pm[3]); how = 'pin'; } }
+    if (!code) { code = hit(ST_CITIES); how = 'city'; }
+    if (!code) { code = c.stateCode; how = 'assumed'; }
+    return { code: code, name: GST_STATES[code] || c.stateName, how: how, inter: code !== c.stateCode };
+  }
   function feeGstMode(l) { return (l && l.gstOnFee === 'incl') ? 'incl' : 'top'; }
   /* ON TOP: the charge is the taxable value; 9% + 9% is added; the total is
      rounded to the rupee (the round-off is shown, as the law allows).
      INCLUDED: the charge is the total; taxable value = total / 1.18; CGST and
      SGST are kept equal and the taxable value absorbs the last paisa. */
-  function feeGstSplit(base, mode) {
+  function feeGstSplit(base, mode, inter) {
     base = Math.max(0, Math.round(Number(base) || 0));
-    if (!base) return { fee: 0, cgst: 0, sgst: 0, gst: 0, roundOff: 0, total: 0 };
+    if (!base) return { fee: 0, cgst: 0, sgst: 0, igst: 0, gst: 0, roundOff: 0, total: 0 };
+    if (inter) {   // customer in another State: IGST 18% instead of CGST 9% + SGST 9%
+      if (mode === 'incl') { var tx2 = _r2(base / 1.18), ig = _r2(base - tx2); return { fee: tx2, cgst: 0, sgst: 0, igst: ig, gst: ig, roundOff: 0, total: base }; }
+      var i18 = _r2(base * 0.18), g2 = _r2(base + i18), t2 = Math.round(g2);
+      return { fee: base, cgst: 0, sgst: 0, igst: i18, gst: i18, roundOff: _r2(t2 - g2), total: t2 };
+    }
     if (mode === 'incl') {
       var tx = _r2(base / 1.18), half = _r2((base - tx) / 2);
-      return { fee: _r2(base - 2 * half), cgst: half, sgst: half, gst: _r2(2 * half), roundOff: 0, total: base };
+      return { fee: _r2(base - 2 * half), cgst: half, sgst: half, igst: 0, gst: _r2(2 * half), roundOff: 0, total: base };
     }
     var c = _r2(base * 0.09), gross = _r2(base + 2 * c), tot = Math.round(gross);
-    return { fee: base, cgst: c, sgst: c, gst: _r2(2 * c), roundOff: _r2(tot - gross), total: tot };
+    return { fee: base, cgst: c, sgst: c, igst: 0, gst: _r2(2 * c), roundOff: _r2(tot - gross), total: tot };
   }
   function feeInvoiceQualifies(l) {
     var c = gstCfg();
@@ -95,12 +143,30 @@
     if (i >= 0) a[i] = Object.assign({}, a[i], doc); else a.push(doc);
     gstLogSave(a);
   }
+  /* Invoices deleted as tests / mistakes. Kept on the loan (so the other
+     device learns of it through sync) and in a local list (for documents whose
+     loan is gone). Matched on number + loan + the moment it was issued, so a
+     number given again after a delete is NOT hidden. */
+  var GSTDEL = 'shivam_gstdel_v1';
+  function gstDelLoad() { try { var a = JSON.parse(localStorage.getItem(GSTDEL) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function _gstDeadList() {
+    var a = gstDelLoad().slice();
+    [].concat((typeof loans !== 'undefined' && Array.isArray(loans)) ? loans : [], (typeof recycleLoad === 'function') ? recycleLoad() : []).forEach(function (l) {
+      (l && Array.isArray(l.gstDeleted) ? l.gstDeleted : []).forEach(function (t) { if (t && t.no) a.push(Object.assign({ loanId: l.id }, t)); });
+    });
+    return a;
+  }
+  function _gstIsDead(d, dead) {
+    if (!d || !d.no) return false;
+    var at = d.kind === 'CN' ? (d.invAt || 0) : (d.at || 0), no = d.kind === 'CN' ? d.against : d.no;
+    return (dead || _gstDeadList()).some(function (t) { return t.no === no && t.loanId === d.loanId && (!at || !t.at || t.at === at); });
+  }
   /* Restoring a backup ADDS documents; it never drops one this device has. */
   function gstLogMerge(list) {
     if (!Array.isArray(list)) return 0;
-    var a = gstLogLoad(), n = 0;
+    var a = gstLogLoad(), n = 0, dead = _gstDeadList();
     list.forEach(function (d) {
-      if (!d || !d.no) return;
+      if (!d || !d.no || _gstIsDead(d, dead)) return;
       var j = -1;
       for (var k = 0; k < a.length; k++) { if (a[k] && a[k].no === d.no && a[k].loanId === d.loanId) { j = k; break; } }
       if (j < 0) { a.push(d); n++; }
@@ -116,14 +182,14 @@
   }
   function _invDoc(l, v) {
     return { kind: 'INV', no: v.no, date: v.date, loanId: l.id, acno: (v.party && v.party.acno) || l.acno || '', name: (v.party && v.party.name) || l.name || '',
-             base: v.base, mode: v.mode, fee: v.fee, cgst: v.cgst, sgst: v.sgst, roundOff: v.roundOff, total: v.total,
-             status: v.status || 'issued', party: v.party || _party(l), gstin: v.gstin, cn: v.creditNote ? v.creditNote.no : '' };
+             base: v.base, mode: v.mode, fee: v.fee, cgst: v.cgst, sgst: v.sgst, igst: v.igst || 0, pos: v.pos || null, roundOff: v.roundOff, total: v.total,
+             status: v.status || 'issued', party: v.party || _party(l), gstin: v.gstin, cn: v.creditNote ? v.creditNote.no : '', at: v.at || 0 };
   }
   function _cnDoc(l, v) {
     var cn = v.creditNote;
     return { kind: 'CN', no: cn.no, date: cn.date, loanId: l.id, acno: (v.party && v.party.acno) || l.acno || '', name: (v.party && v.party.name) || l.name || '',
-             base: v.base, mode: v.mode, fee: v.fee, cgst: v.cgst, sgst: v.sgst, roundOff: v.roundOff, total: v.total,
-             status: 'issued', party: v.party || _party(l), gstin: v.gstin, against: v.no, againstDate: v.date, reason: cn.reason || '' };
+             base: v.base, mode: v.mode, fee: v.fee, cgst: v.cgst, sgst: v.sgst, igst: v.igst || 0, pos: v.pos || null, roundOff: v.roundOff, total: v.total,
+             status: 'issued', party: v.party || _party(l), gstin: v.gstin, against: v.no, againstDate: v.date, reason: cn.reason || '', at: cn.at || 0, invAt: v.at || 0 };
   }
 
   /* Every invoice and credit note this device can see: its own log, plus
@@ -131,9 +197,9 @@
      invoice issued on the other device reaches this one. A number found on
      two DIFFERENT loans is a duplicate (two devices issued it at once). */
   function gstAllDocs() {
-    var map = {}, dups = {};
+    var map = {}, dups = {}, dead = _gstDeadList();
     var put = function (d) {
-      if (!d || !d.no) return;
+      if (!d || !d.no || _gstIsDead(d, dead)) return;
       var e = map[d.no];
       if (e && e.loanId !== d.loanId) { (dups[d.no] = dups[d.no] || [e]).push(d); return; }
       map[d.no] = Object.assign({}, e || {}, d);
@@ -168,11 +234,14 @@
 
   /* ---------- issue and cancel ---------- */
   function _by() { try { return (typeof currentUser !== 'undefined' && currentUser && (currentUser.name || currentUser.user)) || ''; } catch (e) { return ''; } }
+  /* the invoice must carry the customer's address (and State) — never issue one without it */
+  function gstHasAddr(l) { return String((l && l.addr) || '').replace(/\s+/g, ' ').trim().length >= 5; }
   function gstIssue(l) {
     if (!feeInvoiceQualifies(l) || feeActiveInvoice(l)) return null;
-    var c = gstCfg(), mode = feeGstMode(l), sp = feeGstSplit(l.deductions, mode);
+    if (!gstHasAddr(l)) return null;
+    var c = gstCfg(), mode = feeGstMode(l), pos = gstStateOf(l.addr), sp = feeGstSplit(l.deductions, mode, pos.inter);
     var inv = { no: gstNextNo('INV', l.disb), date: l.disb, base: Math.round(Number(l.deductions) || 0), mode: mode,
-                fee: sp.fee, cgst: sp.cgst, sgst: sp.sgst, roundOff: sp.roundOff, total: sp.total,
+                fee: sp.fee, cgst: sp.cgst, sgst: sp.sgst, igst: sp.igst || 0, roundOff: sp.roundOff, total: sp.total, pos: { code: pos.code, name: pos.name, how: pos.how },
                 gstin: c.gstin, status: 'issued', at: Date.now(), by: _by(), party: _party(l) };
     l.feeInvoice = inv;
     gstLogAdd(_invDoc(l, inv));
@@ -198,17 +267,19 @@
     var inv = feeActiveInvoice(rec), q = feeInvoiceQualifies(rec);
     if (inv) {
       var mode = feeGstMode(rec), base = Math.round(Number(rec.deductions) || 0);
-      if (q && base === inv.base && mode === inv.mode) return '';
+      var _pos = gstStateOf(rec.addr), _was = (inv.pos && inv.pos.code) || gstCfg().stateCode;
+      if (q && base === inv.base && mode === inv.mode && _pos.code === _was) return '';
       var now = q ? feeGstSplit(base, mode).total : 0;
       var why = q ? ('Tax invoice ' + inv.no + ' was issued for ' + inr(inv.total) + '. With the change just made, the processing charge comes to ' + inr(now) + '.')
                   : ('Tax invoice ' + inv.no + ' (' + inr(inv.total) + ') was issued for this loan, which no longer has a taxable processing charge.');
       if (confirm(why + '\n\nAn issued invoice cannot be edited.\n\nOK = cancel it with a credit note' + (q ? ' and issue a new invoice' : '') + '\nCancel = keep the invoice exactly as issued')) {
         gstCancel(rec, q ? 'Processing charge amended' : 'No longer chargeable');
-        if (q) { var n = gstIssue(rec); return n ? ('Invoice ' + inv.no + ' cancelled, ' + n.no + ' issued') : ('Invoice ' + inv.no + ' cancelled'); }
+        if (q) { var n = gstIssue(rec); return n ? ('Invoice ' + inv.no + ' cancelled, ' + n.no + ' issued') : ('Invoice ' + inv.no + ' cancelled' + (gstHasAddr(rec) ? '' : ' — new one NOT issued: add the borrower’s address')); }
         return 'Invoice ' + inv.no + ' cancelled by credit note';
       }
       return '';
     }
+    if (q && !gstHasAddr(rec)) return 'Tax invoice NOT issued — add the borrower’s address and save again';
     if (q) { var n2 = gstIssue(rec); return n2 ? ('Tax invoice ' + n2.no + ' issued') : ''; }
     return '';
   }
@@ -234,6 +305,8 @@
   function _e(s) { return (typeof esc === 'function') ? esc(s) : String(s == null ? '' : s); }
   function gstDocHTML(doc) {
     var c = gstCfg(), p = doc.party || {}, isCN = doc.kind === 'CN';
+    /* the place of supply fixed when the invoice was issued; older invoices: the firm's own State */
+    var pos = (doc.pos && doc.pos.code) ? doc.pos : { code: c.stateCode, name: c.stateName };
     var row = function (lbl, val, bold) { return '<tr><td></td><td class="r" colspan="2"' + (bold ? ' style="font-weight:700"' : '') + '>' + lbl + '</td><td class="r"' + (bold ? ' style="font-weight:700"' : '') + '>' + val + '</td></tr>'; };
     var so = p.relname ? ((p.reltype || 's/o').replace(/^./, function (x) { return x.toUpperCase(); }) + ' ' + p.relname) : '';
     var lessGst = (doc.mode === 'incl') ? 'Less: processing charges (GST included)' : 'Less: processing charges incl. GST (this invoice)';
@@ -254,14 +327,14 @@
       + '<div><div class="ttl">' + (isCN ? 'Credit note' : 'Tax invoice') + '</div><div class="meta">'
       + (isCN ? 'Credit note no.' : 'Invoice no.') + ' <b>' + _e(doc.no) + '</b><br>Date <b>' + _e(_d(doc.date)) + '</b><br>'
       + (isCN ? ('Against invoice <b>' + _e(doc.against) + '</b><br>dated <b>' + _e(_d(doc.againstDate)) + '</b><br>') : '')
-      + 'Place of supply <b>' + _e(c.stateName) + ' (' + _e(c.stateCode) + ')</b><br>Reverse charge <b>No</b></div></div></div>'
-      + '<div class="two"><div><div class="lb">' + (isCN ? 'Issued to' : 'Billed to') + '</div><div style="line-height:1.55"><b>' + _e(p.name) + '</b>' + (so ? ('<br>' + _e(so)) : '') + (p.addr ? ('<br>' + _e(p.addr)) : '') + '<br><span class="lb">GSTIN</span> Unregistered</div></div>'
+      + 'Place of supply <b>' + _e(pos.name) + ' (' + _e(pos.code) + ')</b><br>Reverse charge <b>No</b></div></div></div>'
+      + '<div class="two"><div><div class="lb">' + (isCN ? 'Issued to' : 'Billed to') + '</div><div style="line-height:1.55"><b>' + _e(p.name) + '</b>' + (so ? ('<br>' + _e(so)) : '') + (p.addr ? ('<br>' + _e(p.addr)) : '') + '<br><span class="lb">State</span> ' + _e(pos.name) + ' &nbsp;<span class="lb">State code</span> ' + _e(pos.code) + '<br><span class="lb">GSTIN</span> Unregistered</div></div>'
       + '<div><div class="lb">Loan</div><div style="line-height:1.55">A/C <b>' + _e(p.acno) + '</b><br>Amount sanctioned ₹' + _m(p.principal) + (p.disb ? ('<br>Disbursed ' + _e(_d(p.disb))) : '')
       + (p.interestOnly ? '<br>Interest-only loan' : (p.tenure ? ('<br>' + _e(p.type || 'Loan') + ' · ' + p.tenure + ' months') : '')) + '</div></div></div>'
       + '<table><colgroup><col style="width:34px"><col><col style="width:74px"><col style="width:130px"></colgroup>'
       + '<tr><th>#</th><th>Description</th><th>SAC</th><th class="r">Amount (₹)</th></tr>'
       + '<tr><td>1</td><td>Loan processing charges' + (isCN ? ' — reversed' : '') + '<div class="lb">' + (doc.mode === 'incl' ? ('Processing charge of ₹' + _m(doc.base) + ', GST included') : ('Processing charge on loan amount ₹' + _m(p.principal))) + '</div></td><td>997113</td><td class="r">' + _m(doc.fee) + '</td></tr>'
-      + row('Taxable value', _m(doc.fee)) + row('CGST @ 9%', _m(doc.cgst)) + row('SGST @ 9%', _m(doc.sgst))
+      + row('Taxable value', _m(doc.fee)) + (Number(doc.igst) ? row('IGST @ 18%', _m(doc.igst)) : (row('CGST @ 9%', _m(doc.cgst)) + row('SGST @ 9%', _m(doc.sgst))))
       + (Math.abs(Number(doc.roundOff) || 0) >= 0.005 ? row('Round off', _m(doc.roundOff)) : '')
       + row(isCN ? 'Credit note total' : 'Invoice total', _m(doc.total), true) + '</table>'
       + '<div class="mut" style="margin:8px 0 0">Amount in words: <span style="color:#141414">' + _e(_words(doc.total)) + '</span></div>'
@@ -309,6 +382,7 @@
     var l = (typeof loans !== 'undefined' && Array.isArray(loans)) ? loans.find(function (x) { return x && x.id === id; }) : null;
     if (!l) { toast('Loan not found'); return; }
     if (!feeInvoiceQualifies(l)) { toast('This loan does not need a tax invoice'); return; }
+    if (!gstHasAddr(l)) { alert('The borrower’s address is missing on loan ' + (l.acno || '') + '.\n\nA tax invoice must show the customer’s name, address and State. Open the loan, fill in the address, save — the invoice is then issued.'); return; }
     var sp = feeGstSplit(l.deductions, feeGstMode(l));
     if (!confirm('Issue a tax invoice for ' + (l.name || '') + ' (' + (l.acno || '') + ')?\n\n'
       + 'Processing charge ₹' + _m(sp.fee) + ' + GST ₹' + _m(sp.gst) + (sp.roundOff ? (' (round off ' + _m(sp.roundOff) + ')') : '') + ' = ₹' + _m(sp.total) + '\n'
@@ -318,6 +392,75 @@
     try { save(); } catch (e) {}
     toast('Tax invoice ' + inv.no + ' issued');
     try { if (typeof repGstFill === 'function') repGstFill(); } catch (e) {}
+  }
+
+  /* ---------- delete a test / mistaken invoice ----------
+     A real tax invoice is never deleted — it is cancelled by a credit note, so
+     the numbers run without a gap. But an invoice raised while testing, or by
+     mistake and never given to anyone, should not sit in the register for ever.
+     Only the LATEST invoice of its year can be deleted (and its credit note, if
+     that is the latest credit note): the number is then given again to the next
+     invoice, so the series stays unbroken. Administrator only. */
+  function _seriesNum(no) { var m = /\/(\d+)$/.exec(String(no || '')); return m ? +m[1] : 0; }
+  function _seriesKey(no) { return String(no || '').replace(/\/\d+$/, ''); }
+  function gstCanDelete(d, all) {
+    if (!d || d.kind !== 'INV') return false;
+    all = all || gstAllDocs();
+    var key = _seriesKey(d.no), n = _seriesNum(d.no);
+    if (all.some(function (x) { return x.kind === 'INV' && _seriesKey(x.no) === key && _seriesNum(x.no) > n; })) return false;
+    if (d.cn) {
+      var cn = all.find(function (x) { return x.kind === 'CN' && x.no === d.cn; });
+      if (cn && all.some(function (x) { return x.kind === 'CN' && _seriesKey(x.no) === _seriesKey(cn.no) && _seriesNum(x.no) > _seriesNum(cn.no); })) return false;
+    }
+    return true;
+  }
+  function _rollBack(series) {
+    var max = 0;
+    gstAllDocs().forEach(function (d) { if (d && _seriesKey(d.no) === series) max = Math.max(max, _seriesNum(d.no)); });
+    var seq = {}; try { seq = JSON.parse(localStorage.getItem(GSTSEQ) || '{}') || {}; } catch (e) {}
+    seq[series] = max;
+    try { localStorage.setItem(GSTSEQ, JSON.stringify(seq)); } catch (e) {}
+  }
+  function gstDelete(no, loanId) {
+    if (typeof currentUser !== 'undefined' && currentUser && currentUser.role && currentUser.role !== 'admin') { toast('Only an administrator can delete a tax invoice'); return false; }
+    var all = gstAllDocs(), d = all.find(function (x) { return x.kind === 'INV' && x.no === no && (!loanId || x.loanId === loanId); });
+    if (!d) { toast('Invoice ' + no + ' not found'); return false; }
+    if (!gstCanDelete(d, all)) {
+      alert('Invoice ' + no + ' cannot be deleted — a later invoice' + (d.cn ? ' or credit note' : '') + ' has already been issued, and deleting it would leave a gap in the numbering.\n\nCancel it with a credit note instead (edit the loan).');
+      return false;
+    }
+    if (!confirm('DELETE tax invoice ' + no + (d.cn ? (' and its credit note ' + d.cn) : '') + '?\n\n' + (d.name || '') + ' · ' + (d.acno || '') + ' · ₹' + _m(d.total) + '\n\n'
+      + 'Only for an invoice raised while testing, or by mistake and never given to the customer.\n'
+      + 'A real invoice must be CANCELLED with a credit note, not deleted — and never delete one already reported in your GST return (GSTR-1).\n\n'
+      + 'The number ' + no + ' will be given to the next invoice.')) return false;
+    if (!confirm('Are you sure? This cannot be undone.')) return false;
+    var tomb = { no: d.no, at: d.at || 0, cn: d.cn || '', deletedAt: Date.now(), by: _by() };
+    /* off the loan (live or in the Recycle Bin), with a tombstone that syncs */
+    var touched = null;
+    var strip = function (l) {
+      if (!l || l.id !== d.loanId) return false;
+      var hit = false;
+      if (l.feeInvoice && l.feeInvoice.no === d.no && (!d.at || !l.feeInvoice.at || l.feeInvoice.at === d.at)) { delete l.feeInvoice; hit = true; }
+      if (Array.isArray(l.feeInvoiceHistory)) {
+        var keep = l.feeInvoiceHistory.filter(function (v) { return !(v && v.no === d.no && (!d.at || !v.at || v.at === d.at)); });
+        if (keep.length !== l.feeInvoiceHistory.length) { l.feeInvoiceHistory = keep; hit = true; }
+      }
+      l.gstDeleted = (Array.isArray(l.gstDeleted) ? l.gstDeleted : []).concat([tomb]);
+      return true;
+    };
+    (typeof loans !== 'undefined' && Array.isArray(loans) ? loans : []).forEach(function (l) { if (strip(l)) touched = l; });
+    if (!touched && typeof recycleLoad === 'function' && typeof recycleSave === 'function') {
+      var bin = recycleLoad(); bin.forEach(function (l) { if (strip(l)) touched = l; }); if (touched) { try { recycleSave(bin); } catch (e) {} }
+    }
+    /* off this device's log, and remembered locally for when the loan is gone */
+    gstLogSave(gstLogLoad().filter(function (x) { return !(x && x.loanId === d.loanId && ((x.no === d.no && x.kind !== 'CN') || (d.cn && x.no === d.cn && x.kind === 'CN'))); }));
+    var dl = gstDelLoad(); dl.push(Object.assign({ loanId: d.loanId }, tomb)); try { localStorage.setItem(GSTDEL, JSON.stringify(dl.slice(-500))); } catch (e) {}
+    _rollBack(_seriesKey(d.no)); if (d.cn) _rollBack(_seriesKey(d.cn));
+    try { if (typeof save === 'function') save(); } catch (e) {}
+    try { logAudit('Tax Invoice Deleted', d.no + (d.cn ? (' + credit note ' + d.cn) : '') + ' — ' + (d.name || '') + ' (' + (d.acno || '') + ') ₹' + _m(d.total) + ' · test / mistake'); } catch (e) {}
+    toast('Tax invoice ' + d.no + ' deleted');
+    try { repGstFill(); } catch (e) {}
+    return true;
   }
 
   /* ---------- the register (Reports → GST Invoices) ---------- */
@@ -337,12 +480,12 @@
     var docs = all.filter(function (d) { return String(d.date || '').slice(0, 7) === ym; })
       .sort(function (a, b) { return (String(a.date) + a.no).localeCompare(String(b.date) + b.no); });
     var sign = function (d) { return d.kind === 'CN' ? -1 : 1; };
-    var t = { fee: 0, cgst: 0, sgst: 0, roundOff: 0, total: 0, nInv: 0, nCn: 0 };
-    docs.forEach(function (d) { var s = sign(d); t.fee += s * (+d.fee || 0); t.cgst += s * (+d.cgst || 0); t.sgst += s * (+d.sgst || 0); t.roundOff += s * (+d.roundOff || 0); t.total += s * (+d.total || 0); if (d.kind === 'CN') t.nCn++; else t.nInv++; });
+    var t = { fee: 0, cgst: 0, sgst: 0, igst: 0, roundOff: 0, total: 0, nInv: 0, nCn: 0 };
+    docs.forEach(function (d) { var s = sign(d); t.fee += s * (+d.fee || 0); t.cgst += s * (+d.cgst || 0); t.sgst += s * (+d.sgst || 0); t.igst += s * (+d.igst || 0); t.roundOff += s * (+d.roundOff || 0); t.total += s * (+d.total || 0); if (d.kind === 'CN') t.nCn++; else t.nInv++; });
     Object.keys(t).forEach(function (k) { t[k] = _r2(t[k]); });
     var missing = ((typeof loans !== 'undefined' && Array.isArray(loans)) ? loans : [])
       .filter(function (l) { return l && feeInvoiceQualifies(l) && !feeActiveInvoice(l); });
-    return { ym: ym, docs: docs, t: t, missing: missing, dups: all.dups || [] };
+    return { ym: ym, docs: docs, t: t, missing: missing, dups: all.dups || [], all: all };
   }
   function repGstFill() {
     var host = $('gstBody'); if (!host) return;
@@ -354,35 +497,36 @@
       + D.dups.map(function (x) { return _e(x.no) + ' (' + x.docs.map(function (d) { return _e(d.acno || d.name); }).join(', ') + ')'; }).join('; ')
       + '</b>. Cancel one of them with a credit note (edit that loan) so it is reissued under a fresh number.</div>';
     if (D.missing.length) h += '<div class="bk-card" style="margin-bottom:10px;"><b>Loans that need a tax invoice</b> <span class="muted">(disbursed on or after ' + _e(_d(c.from)) + ' with a processing charge)</span>'
-      + D.missing.map(function (l) { var sp = feeGstSplit(l.deductions, feeGstMode(l)); return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line);"><span>' + _e(l.name) + ' <span class="muted">· ' + _e(l.acno || '') + ' · ' + _e(_d(l.disb)) + ' · ₹' + _m(sp.total) + '</span></span><button class="btn btn-sm btn-primary" onclick="gstIssueFor(\'' + l.id + '\')">Issue invoice</button></div>'; }).join('')
+      + D.missing.map(function (l) { var sp = feeGstSplit(l.deductions, feeGstMode(l)); return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line);"><span>' + _e(l.name) + ' <span class="muted">· ' + _e(l.acno || '') + ' · ' + _e(_d(l.disb)) + ' · ₹' + _m(sp.total) + '</span></span><button class="btn btn-sm btn-primary" onclick="gstIssueFor(\'' + l.id + '\')">' + (gstHasAddr(l) ? 'Issue invoice' : 'Address missing') + '</button></div>'; }).join('')
       + '</div>';
     h += '<div class="ptiles" style="margin-bottom:10px;">'
       + repTile('Invoices', String(D.t.nInv)) + (D.t.nCn ? repTile('Credit notes', String(D.t.nCn)) : '')
-      + repTile('Taxable value', '₹' + _m(D.t.fee)) + repTile('CGST', '₹' + _m(D.t.cgst)) + repTile('SGST', '₹' + _m(D.t.sgst)) + repTile('GST payable', '₹' + _m(D.t.cgst + D.t.sgst), 'bad') + '</div>';
-    h += '<div class="table-wrap"><table class="data"><thead><tr><th>Date</th><th>Number</th><th>Borrower</th><th>A/C</th><th class="right">Taxable</th><th class="right">CGST</th><th class="right">SGST</th><th class="right">Total</th><th></th></tr></thead><tbody>'
+      + repTile('Taxable value', '₹' + _m(D.t.fee)) + repTile('CGST', '₹' + _m(D.t.cgst)) + repTile('SGST', '₹' + _m(D.t.sgst)) + (D.t.igst ? repTile('IGST', '₹' + _m(D.t.igst)) : '') + repTile('GST payable', '₹' + _m(D.t.cgst + D.t.sgst + D.t.igst), 'bad') + '</div>';
+    h += '<div class="table-wrap"><table class="data"><thead><tr><th>Date</th><th>Number</th><th>Borrower</th><th>A/C</th><th class="right">Taxable</th><th class="right">CGST</th><th class="right">SGST</th><th class="right">IGST</th><th class="right">Total</th><th></th></tr></thead><tbody>'
       + (D.docs.length ? D.docs.map(function (d) {
         var s = d.kind === 'CN' ? '− ' : '';
         var tag = d.kind === 'CN' ? ' <span class="badge overdue">credit note</span>' : (d.status === 'cancelled' ? ' <span class="badge closed">cancelled' + (d.cn ? (' by ' + _e(d.cn)) : '') + '</span>' : '');
         return '<tr><td>' + _e(_d(d.date)) + '</td><td>' + _e(d.no) + tag + '</td><td class="name">' + _e(d.name) + '</td><td>' + _e(d.acno) + '</td>'
-          + '<td class="right num">' + s + _m(d.fee) + '</td><td class="right num">' + s + _m(d.cgst) + '</td><td class="right num">' + s + _m(d.sgst) + '</td><td class="right num">' + s + _m(d.total) + '</td>'
-          + '<td><button class="lnk" onclick="gstOpenDoc(\'' + _e(d.no) + '\',\'' + _e(d.loanId) + '\')">view</button></td></tr>';
-      }).join('') : '<tr><td colspan="9" style="text-align:center;color:var(--grey);padding:18px;">No invoices or credit notes in this month.</td></tr>')
+          + '<td class="right num">' + s + _m(d.fee) + '</td><td class="right num">' + s + _m(d.cgst) + '</td><td class="right num">' + s + _m(d.sgst) + '</td><td class="right num">' + s + _m(d.igst || 0) + '</td><td class="right num">' + s + _m(d.total) + '</td>'
+          + '<td style="white-space:nowrap"><button class="lnk" onclick="gstOpenDoc(\'' + _e(d.no) + '\',\'' + _e(d.loanId) + '\')">view</button>'
+          + (gstCanDelete(d, D.all) ? (' <button class="lnk del" title="Delete a test / mistaken invoice (the latest one only)" onclick="gstDelete(\'' + _e(d.no) + '\',\'' + _e(d.loanId) + '\')">delete</button>') : '') + '</td></tr>';
+      }).join('') : '<tr><td colspan="10" style="text-align:center;color:var(--grey);padding:18px;">No invoices or credit notes in this month.</td></tr>')
       + '</tbody></table></div>'
       + '<p class="muted" style="font-size:11.5px;margin-top:8px;">A cancelled invoice stays in the month it was issued; its credit note is counted in the month the credit note is dated, as negative figures. GST payable is CGST + SGST net of credit notes.</p>';
     host.innerHTML = h;
   }
   function repGstCSV() {
     var D = repGstData();
-    var rows = D.docs.map(function (d) { var s = d.kind === 'CN' ? -1 : 1; return [_d(d.date), d.kind === 'CN' ? 'Credit note' : 'Invoice', d.no, d.against || '', d.name, d.acno, 'Unregistered', '997113', (s * d.fee).toFixed(2), '18', (s * d.cgst).toFixed(2), (s * d.sgst).toFixed(2), (s * (d.roundOff || 0)).toFixed(2), (s * d.total).toFixed(2), d.status === 'cancelled' ? 'cancelled' : '']; });
-    repCSV('GST_Invoices_' + D.ym + '.csv', ['Date', 'Type', 'Number', 'Against invoice', 'Borrower', 'A/C', 'Recipient GSTIN', 'SAC', 'Taxable value', 'GST rate %', 'CGST', 'SGST', 'Round off', 'Total', 'Status'], rows);
+    var rows = D.docs.map(function (d) { var s = d.kind === 'CN' ? -1 : 1; return [_d(d.date), d.kind === 'CN' ? 'Credit note' : 'Invoice', d.no, d.against || '', d.name, d.acno, 'Unregistered', ((d.pos && d.pos.code) || gstCfg().stateCode) + '-' + ((d.pos && d.pos.name) || gstCfg().stateName), '997113', (s * d.fee).toFixed(2), '18', (s * d.cgst).toFixed(2), (s * d.sgst).toFixed(2), (s * (d.igst || 0)).toFixed(2), (s * (d.roundOff || 0)).toFixed(2), (s * d.total).toFixed(2), d.status === 'cancelled' ? 'cancelled' : '']; });
+    repCSV('GST_Invoices_' + D.ym + '.csv', ['Date', 'Type', 'Number', 'Against invoice', 'Borrower', 'A/C', 'Recipient GSTIN', 'Place of supply', 'SAC', 'Taxable value', 'GST rate %', 'CGST', 'SGST', 'IGST', 'Round off', 'Total', 'Status'], rows);
   }
   function repGstPrint() {
     var D = repGstData();
-    var t = '<table><thead><tr><th>Date</th><th>Number</th><th>Borrower</th><th>A/C</th><th class="r">Taxable</th><th class="r">CGST</th><th class="r">SGST</th><th class="r">Total</th></tr></thead><tbody>'
-      + (D.docs.length ? D.docs.map(function (d) { var s = d.kind === 'CN' ? '− ' : ''; return '<tr><td>' + _e(_d(d.date)) + '</td><td>' + _e(d.no) + (d.kind === 'CN' ? ' (credit note)' : (d.status === 'cancelled' ? ' (cancelled)' : '')) + '</td><td>' + _e(d.name) + '</td><td>' + _e(d.acno) + '</td><td class="r">' + s + _m(d.fee) + '</td><td class="r">' + s + _m(d.cgst) + '</td><td class="r">' + s + _m(d.sgst) + '</td><td class="r">' + s + _m(d.total) + '</td></tr>'; }).join('')
-        : '<tr><td colspan="8" style="text-align:center;">No invoices or credit notes in this month.</td></tr>')
-      + '<tr class="tot"><td colspan="4" class="r">Net for the month</td><td class="r">' + _m(D.t.fee) + '</td><td class="r">' + _m(D.t.cgst) + '</td><td class="r">' + _m(D.t.sgst) + '</td><td class="r">' + _m(D.t.total) + '</td></tr></tbody></table>';
-    printReport('GST Invoice Register', 'Processing charges — SAC 997113', [['Month', D.ym], ['GSTIN', gstCfg().gstin], ['GST payable', '₹' + _m(D.t.cgst + D.t.sgst)]], t, 'GST_Invoices_' + D.ym);
+    var t = '<table><thead><tr><th>Date</th><th>Number</th><th>Borrower</th><th>A/C</th><th class="r">Taxable</th><th class="r">CGST</th><th class="r">SGST</th><th class="r">IGST</th><th class="r">Total</th></tr></thead><tbody>'
+      + (D.docs.length ? D.docs.map(function (d) { var s = d.kind === 'CN' ? '− ' : ''; return '<tr><td>' + _e(_d(d.date)) + '</td><td>' + _e(d.no) + (d.kind === 'CN' ? ' (credit note)' : (d.status === 'cancelled' ? ' (cancelled)' : '')) + '</td><td>' + _e(d.name) + '</td><td>' + _e(d.acno) + '</td><td class="r">' + s + _m(d.fee) + '</td><td class="r">' + s + _m(d.cgst) + '</td><td class="r">' + s + _m(d.sgst) + '</td><td class="r">' + s + _m(d.igst || 0) + '</td><td class="r">' + s + _m(d.total) + '</td></tr>'; }).join('')
+        : '<tr><td colspan="9" style="text-align:center;">No invoices or credit notes in this month.</td></tr>')
+      + '<tr class="tot"><td colspan="4" class="r">Net for the month</td><td class="r">' + _m(D.t.fee) + '</td><td class="r">' + _m(D.t.cgst) + '</td><td class="r">' + _m(D.t.sgst) + '</td><td class="r">' + _m(D.t.igst) + '</td><td class="r">' + _m(D.t.total) + '</td></tr></tbody></table>';
+    printReport('GST Invoice Register', 'Processing charges — SAC 997113', [['Month', D.ym], ['GSTIN', gstCfg().gstin], ['GST payable', '₹' + _m(D.t.cgst + D.t.sgst + D.t.igst)]], t, 'GST_Invoices_' + D.ym);
   }
 
   /* ---------- loan form helpers ---------- */
@@ -394,9 +538,11 @@
     if (!ded) return '';
     if (!_iso(probe.disb)) return 'GST applies to loans disbursed on or after ' + _d(c.from) + '.';
     if (probe.disb < c.from) return 'No GST — disbursed before ' + _d(c.from) + '.';
-    var sp = feeGstSplit(ded, feeGstMode(probe)), s;
-    if (feeGstMode(probe) === 'incl') s = 'Fee ₹' + _m(sp.fee) + ' + GST ₹' + _m(sp.gst) + ' inside ₹' + _m(sp.total) + '.';
-    else s = 'GST ₹' + _m(sp.gst) + ' (CGST ' + _m(sp.cgst) + ' + SGST ' + _m(sp.sgst) + ')' + (sp.roundOff ? (', round off ' + _m(sp.roundOff)) : '') + ' — kept back ₹' + _m(sp.total) + '.';
+    var pos = gstStateOf(probe.addr), sp = feeGstSplit(ded, feeGstMode(probe), pos.inter), s;
+    var parts = pos.inter ? ('IGST ' + _m(sp.igst) + ' — customer in ' + pos.name) : ('CGST ' + _m(sp.cgst) + ' + SGST ' + _m(sp.sgst));
+    if (feeGstMode(probe) === 'incl') s = 'Fee ₹' + _m(sp.fee) + ' + GST ₹' + _m(sp.gst) + ' (' + parts + ') inside ₹' + _m(sp.total) + '.';
+    else s = 'GST ₹' + _m(sp.gst) + ' (' + parts + ')' + (sp.roundOff ? (', round off ' + _m(sp.roundOff)) : '') + ' — kept back ₹' + _m(sp.total) + '.';
+    if (!gstHasAddr(probe)) s += ' <b>Add the address</b> — the invoice needs it.';
     var inv = feeActiveInvoice(existing);
     if (inv) s += ' <button type="button" class="lnk" onclick="gstOpenDoc(\'' + _e(inv.no) + '\',\'' + _e(existing.id) + '\')">Tax invoice ' + _e(inv.no) + '</button>';
     else s += ' A tax invoice is issued when you save.';
@@ -411,5 +557,7 @@
   window.gstIssue = gstIssue; window.gstCancel = gstCancel; window.gstOnLoanSave = gstOnLoanSave; window.gstOnLoanDelete = gstOnLoanDelete;
   window.gstDocHTML = gstDocHTML; window.gstOpenDoc = gstOpenDoc; window.gstPrintDoc = gstPrintDoc; window.gstCloseDoc = gstCloseDoc;
   window.gstIssueFor = gstIssueFor; window.gstFormHint = gstFormHint;
+  window.gstStateOf = gstStateOf;
+  window.gstDelete = gstDelete; window.gstCanDelete = gstCanDelete; window.gstHasAddr = gstHasAddr;
   window.repGst = repGst; window.repGstMonth = repGstMonth; window.repGstFill = repGstFill; window.repGstCSV = repGstCSV; window.repGstPrint = repGstPrint;
 })();

@@ -46,7 +46,7 @@ function world(opts) {
     loans: opts.loans || [], recycle: opts.recycle || [],
     todayISO: () => opts.today || '2026-11-21',
     confirm: () => (answers.length ? answers.shift() : true),
-    logAudit() {}, toast() {}, save() {},
+    logAudit() {}, toast() {}, save() {}, alert() {},
     inr: (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN'),
     fmtDate: (v) => { if (!v) return ''; const [y, m, d] = String(v).split('-'); return d + '-' + m + '-' + y.slice(2); },
     inrWords: (n) => (n === 11800 ? 'Eleven Thousand Eight Hundred Only' : String(n) + ' Only'),
@@ -68,10 +68,10 @@ const loan = (o) => Object.assign({ id: 'L' + Math.random().toString(36).slice(2
 console.log('--- the arithmetic ---');
 {
   const W = world();
-  chk('on top, Rs 10,000: 9% + 9%, total 11,800', W.feeGstSplit(10000, 'top'), { fee: 10000, cgst: 900, sgst: 900, gst: 1800, roundOff: 0, total: 11800 });
-  chk('included, Rs 10,000: the sample figures', W.feeGstSplit(10000, 'incl'), { fee: 8474.58, cgst: 762.71, sgst: 762.71, gst: 1525.42, roundOff: 0, total: 10000 });
-  chk('on top, Rs 4,250: half-rupee GST, no round-off needed', W.feeGstSplit(4250, 'top'), { fee: 4250, cgst: 382.5, sgst: 382.5, gst: 765, roundOff: 0, total: 5015 });
-  chk('on top, Rs 1,111: total rounded to the rupee, round-off shown', W.feeGstSplit(1111, 'top'), { fee: 1111, cgst: 99.99, sgst: 99.99, gst: 199.98, roundOff: 0.02, total: 1311 });
+  chk('on top, Rs 10,000: 9% + 9%, total 11,800', W.feeGstSplit(10000, 'top'), { fee: 10000, cgst: 900, sgst: 900, igst: 0, gst: 1800, roundOff: 0, total: 11800 });
+  chk('included, Rs 10,000: the sample figures', W.feeGstSplit(10000, 'incl'), { fee: 8474.58, cgst: 762.71, sgst: 762.71, igst: 0, gst: 1525.42, roundOff: 0, total: 10000 });
+  chk('on top, Rs 4,250: half-rupee GST, no round-off needed', W.feeGstSplit(4250, 'top'), { fee: 4250, cgst: 382.5, sgst: 382.5, igst: 0, gst: 765, roundOff: 0, total: 5015 });
+  chk('on top, Rs 1,111: total rounded to the rupee, round-off shown', W.feeGstSplit(1111, 'top'), { fee: 1111, cgst: 99.99, sgst: 99.99, igst: 0, gst: 199.98, roundOff: 0.02, total: 1311 });
 
   // every amount from 1 to 60,000 adds up to the paisa, both ways
   let bad = [];
@@ -250,6 +250,51 @@ console.log('\n--- wiring ---');
   chk('the Welcome Letter\'s net disbursed includes the GST', /feeNetDisbursed\(l\)/.test(R('src/app/26-welcome-letter.js')), true);
   chk('Reports has a GST Invoices tab', /data-r="gst">GST Invoices</.test(R('src/views/reports.html')), true);
   chk('Firm Details carries the effective date, invoice address and email', ['firm_gstFrom', 'firm_gstAddress', 'firm_email'].every((s) => R('src/app/24-firm-details.js').includes(s)), true);
+}
+
+// ---------------------------------------------------------------------------
+console.log('--- the customer\'s State, the address rule, deleting a test invoice ---');
+{
+  const W = world();
+  const st = (a) => { const r = W.gstStateOf(a); return r.code + ':' + r.how; };
+  chk('State from the address: name, short form, PIN, city, else Uttar Pradesh', [st('12, Aliganj, Lucknow'), st('Gomti Nagar, Lucknow, U.P. 226010'), st('Boring Road, Patna, Bihar 800001'),
+    st('Sector 15, Noida 201301'), st('Rajpur Road, Dehradun 248001'), st('H-12, Lajpat Nagar, New Delhi'), st('Andheri East, Mumbai')],
+    ['09:assumed', '09:name', '10:name', '09:pin', '05:pin', '07:name', '27:city']);
+  chk('a city inside UP is still State code 09', [st('Civil Lines, Kanpur 208001'), st('Varanasi, Uttar Pradesh')], ['09:pin', '09:name']);
+  chk('another State: IGST 18% instead of CGST + SGST, same total', W.feeGstSplit(10000, 'top', true), { fee: 10000, cgst: 0, sgst: 0, igst: 1800, gst: 1800, roundOff: 0, total: 11800 });
+  chk('  GST included, another State', W.feeGstSplit(10000, 'incl', true), { fee: 8474.58, cgst: 0, sgst: 0, igst: 1525.42, gst: 1525.42, roundOff: 0, total: 10000 });
+  const bihar = loan({ addr: 'Boring Road, Patna, Bihar 800001' });
+  const inv = W.gstIssue(bihar);
+  const html = W.gstDocHTML(W.gstAllDocs().find((d) => d.no === inv.no));
+  chk('Bihar customer: IGST on the invoice, place of supply Bihar (10)', [inv.igst, inv.cgst, inv.pos.code, /IGST @ 18%/.test(html), /CGST @ 9%/.test(html), /Place of supply <b>Bihar \(10\)/.test(html), /State<\/span> Bihar &nbsp;<span class="lb">State code<\/span> 10/.test(html)], [1800, 0, '10', true, false, true, true]);
+  const up = loan({ addr: '12, Aliganj, Lucknow' }), inv2 = W.gstIssue(up);
+  const h2 = W.gstDocHTML(W.gstAllDocs().find((d) => d.no === inv2.no));
+  chk('Lucknow customer: CGST + SGST, State Uttar Pradesh 09 under the address', [/CGST @ 9%/.test(h2), /State<\/span> Uttar Pradesh &nbsp;<span class="lb">State code<\/span> 09/.test(h2)], [true, true]);
+  // no address: no invoice
+  const noAddr = loan({ addr: '' });
+  chk('no address: no invoice, the save says why', [W.gstIssue(noAddr), /NOT issued — add the borrower’s address/.test(W.gstOnLoanSave(noAddr))], [null, true]);
+  noAddr.addr = 'Indira Nagar, Lucknow';
+  chk('  address added and saved: issued', /Tax invoice SE\/26-27\/\d{4} issued/.test(W.gstOnLoanSave(noAddr)), true);
+}
+{
+  // delete: only the latest, number given again, never comes back
+  const a = loan({ id: 'A' }), b = loan({ id: 'B' });
+  const W = world({ loans: [a, b] });
+  W.gstIssue(a); W.gstIssue(b);
+  const all = W.gstAllDocs();
+  const da = all.find((d) => d.loanId === 'A'), db = all.find((d) => d.loanId === 'B');
+  chk('only the latest invoice can be deleted', [W.gstCanDelete(da, all), W.gstCanDelete(db, all)], [false, true]);
+  chk('  the older one is refused', W.gstDelete(da.no, 'A'), false);
+  const gone = db.no;
+  chk('  the latest one is deleted (admin, two confirmations)', W.gstDelete(gone, 'B'), true);
+  chk('  gone from the loan, the log and the register; tombstone on the loan', [!!b.feeInvoice, W.gstAllDocs().some((d) => d.no === gone), W.gstLogLoad().some((d) => d.no === gone), (b.gstDeleted || []).length], [false, false, false, 1]);
+  const old = { kind: 'INV', no: gone, loanId: 'B', at: db.at, total: 11800 };
+  chk('  a backup still holding it does not bring it back', [W.gstLogMerge([old]), W.gstAllDocs().some((d) => d.no === gone)], [0, false]);
+  const c = loan({ id: 'C' }); W.loans.push(c);
+  chk('  its number is given to the next invoice — no gap', W.gstIssue(c).no, gone);
+  chk('  that new invoice is not hidden by the tombstone', W.gstAllDocs().some((d) => d.no === gone && d.loanId === 'C'), true);
+  const Wst = world({ loans: [loan({ id: 'D' })] }); Wst.currentUser = { name: 'Staff', role: 'staff' }; Wst.gstIssue(Wst.loans[0]);
+  chk('  staff cannot delete', Wst.gstDelete(Wst.gstAllDocs()[0].no, 'D'), false);
 }
 
 console.log(fails ? '\n' + fails + ' CHECK(S) FAILED' : '\nALL CHECKS PASS');

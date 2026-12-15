@@ -366,7 +366,7 @@
        kept back with the charge, so the cash handed over falls by the GST; the
        loan amount, EMI and everything owed are untouched, as with the 4%. */
     var _edL = editId ? loans.find(function(l){return l.id===editId;}) : null;
-    var _gstProbe={ disb:$('m_disb').value, deductions:ded, gstOnFee:(($('m_gstmode')||{}).value==='incl')?'incl':'top', principal:p, downpay:dp, _test:!!(_edL&&_edL._test) };
+    var _gstProbe={ disb:$('m_disb').value, addr:(($('m_addr')||{}).value||''), deductions:ded, gstOnFee:(($('m_gstmode')||{}).value==='incl')?'incl':'top', principal:p, downpay:dp, _test:!!(_edL&&_edL._test) };
     var _withheld=ded;
     if(typeof feeInvoiceQualifies==='function' && feeInvoiceQualifies(_gstProbe)){
       var _gs=feeGstSplit(ded, _gstProbe.gstOnFee); _withheld=_gs.total;

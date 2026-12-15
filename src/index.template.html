@@ -168,7 +168,7 @@
           <div style="flex:1;"><label>Father's / Husband's Name</label><input id="m_relname"></div>
         </div>
         <div class="fg"><label>Phone No.</label><input id="m_phone" placeholder="10-digit mobile"></div>
-        <div class="fg full"><label>Address</label><textarea id="m_addr"></textarea></div>
+        <div class="fg full"><label>Address</label><textarea id="m_addr" onchange="try{recalc()}catch(e){}"></textarea></div>
         <div class="fg full"><label>Identity Documents</label>
           <div id="m_idlist"></div>
           <button type="button" class="btn btn-ghost btn-sm" onclick="addIdRow()" style="margin-top:4px;">＋ Add ID</button>
