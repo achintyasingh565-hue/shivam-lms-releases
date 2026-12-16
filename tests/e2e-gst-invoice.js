@@ -297,5 +297,29 @@ console.log('--- the customer\'s State, the address rule, deleting a test invoic
   chk('  staff cannot delete', Wst.gstDelete(Wst.gstAllDocs()[0].no, 'D'), false);
 }
 
+{
+  // a GST-registered borrower: GSTIN on the invoice, State from the GSTIN, place of business printed
+  const W = world();
+  chk('GSTIN check', [W.gstinOk('09ABCDE1234F1Z5'), W.gstinOk('09abcde1234f1z5'), W.gstinOk('09ABCDE1234F1Z'), W.gstinOk('ABCDE1234F')], [true, true, false, false]);
+  const reg = loan({ addr: 'Gomti Nagar, Lucknow', officeaddr: 'Shop 4, Naka Hindola, Lucknow', bgstin: '10ABCDE1234F1Z5' });
+  chk('State from the GSTIN (10 = Bihar) even with a Lucknow address', [W.gstStateFor(reg).code, W.gstStateFor(reg).how], ['10', 'gstin']);
+  const inv = W.gstIssue(reg), h = W.gstDocHTML(W.gstAllDocs().find((d) => d.no === inv.no));
+  chk('invoice: GSTIN, place of business, IGST to Bihar', [/<span class="lb">GSTIN<\/span> <b>10ABCDE1234F1Z5<\/b>/.test(h), /Place of business<\/span> Shop 4, Naka Hindola, Lucknow/.test(h), /IGST @ 18%/.test(h), inv.party.bgstin], [true, true, true, '10ABCDE1234F1Z5']);
+  const bad = loan({ bgstin: '09XYZ' }), ib = W.gstIssue(bad), hb = W.gstDocHTML(W.gstAllDocs().find((d) => d.no === ib.no));
+  chk('a malformed GSTIN is not printed (Unregistered), State from the address', [/GSTIN<\/span> Unregistered/.test(hb), ib.pos.code], [true, '09']);
+  const addrLess = loan({ addr: '', officeaddr: 'Shop 9, Aminabad, Lucknow' });
+  chk('the place of business alone is enough of an address', !!W.gstIssue(addrLess), true);
+  // GSTIN added after the invoice: cancel + reissue
+  const late = loan({ id: 'LT' }), W2 = world({ loans: [late] });
+  W2.gstIssue(late); const first = late.feeInvoice.no;
+  late.bgstin = '09ABCDE1234F1Z5';
+  const msg = W2.gstOnLoanSave(late);
+  chk('GSTIN added later: old invoice cancelled, corrected one issued to the GSTIN', [new RegExp('Invoice ' + first.replace(/\//g, '\\/') + ' cancelled').test(msg), late.feeInvoice.party.bgstin, (late.feeInvoiceHistory || []).length], [true, '09ABCDE1234F1Z5', 1]);
+}
+{
+  const C2 = R('src/app/07-loans-crud.js'), T = R('src/index.template.html');
+  chk('loan form: place of business shown, GSTIN field, both saved', [/<div class="fg full"><label>Office Address \/ Place of Business<\/label>/.test(T), /id="m_bgstin"/.test(T), /bgstin:\(\(\$\('m_bgstin'\)/.test(C2)], [true, true, true]);
+}
+
 console.log(fails ? '\n' + fails + ' CHECK(S) FAILED' : '\nALL CHECKS PASS');
 process.exitCode = fails ? 1 : 0;

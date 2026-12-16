@@ -9,6 +9,21 @@ charged, and the instalment itself moves forward, extending the schedule.
 
 ---
 
+## 2.47.0
+
+**Borrower's GSTIN and place of business.**
+- Loan form (Borrower tab): "Office Address / Place of Business" is shown again
+  (it was hidden), and a new "GSTIN" box for a GST-registered borrower.
+- On the tax invoice: the borrower's GSTIN (instead of "Unregistered") and the
+  place of business. For a registered borrower the State and place of supply
+  come from the GSTIN; the invoice is then a B2B entry in the GSTR-1 CSV.
+- A malformed GSTIN is not printed (the form says so). Adding or changing the
+  GSTIN after an invoice was issued offers to cancel it with a credit note and
+  issue a corrected one. The place of business alone counts as an address.
+- The GSTIN and office address are kept the same on all of a borrower's loans.
+
+---
+
 ## 2.46.1
 
 - Loan File: the revenue-stamp box on the promissory note is removed (the

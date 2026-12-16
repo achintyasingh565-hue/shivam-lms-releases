@@ -81,6 +81,17 @@
     if ([814, 815, 816, 822, 825, 826, 827, 828, 829, 831, 832, 833, 834, 835].indexOf(p) >= 0) return '20'; if (r(800, 855)) return '10';
     return '';
   }
+  var GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+  function gstinOk(g) { return GSTIN_RE.test(String(g || '').replace(/\s+/g, '').toUpperCase()); }
+  /* where the customer is: a GST-registered customer by the State in the GSTIN;
+     otherwise by the address (and, failing that, the place of business) */
+  function gstStateFor(l) {
+    var g = String((l && l.bgstin) || '').replace(/\s+/g, '').toUpperCase();
+    if (gstinOk(g) && GST_STATES[g.slice(0, 2)]) { var cd = g.slice(0, 2); return { code: cd, name: GST_STATES[cd], how: 'gstin', inter: cd !== gstCfg().stateCode }; }
+    var r = gstStateOf(l && l.addr);
+    if (r.how === 'assumed' && l && l.officeaddr) { var o = gstStateOf(l.officeaddr); if (o.how !== 'assumed') return o; }
+    return r;
+  }
   function gstStateOf(addr) {
     var c = gstCfg(), a = String(addr || '');
     var hit = function (list) { for (var i = 0; i < list.length; i++) { if (list[i][1].test(a)) return list[i][0]; } return ''; };
@@ -177,7 +188,9 @@
   }
 
   function _party(l) {
+    var bg = String(l.bgstin || '').replace(/\s+/g, '').toUpperCase();
     return { name: l.name || '', reltype: l.reltype || '', relname: l.relname || '', addr: l.addr || '', acno: l.acno || '',
+             officeaddr: l.officeaddr || '', bgstin: gstinOk(bg) ? bg : '',
              principal: Number(l.principal) || 0, disb: l.disb || '', tenure: Number(l.tenure) || 0, interestOnly: !!l.interestOnly, type: l.type || '' };
   }
   function _invDoc(l, v) {
@@ -235,11 +248,11 @@
   /* ---------- issue and cancel ---------- */
   function _by() { try { return (typeof currentUser !== 'undefined' && currentUser && (currentUser.name || currentUser.user)) || ''; } catch (e) { return ''; } }
   /* the invoice must carry the customer's address (and State) — never issue one without it */
-  function gstHasAddr(l) { return String((l && l.addr) || '').replace(/\s+/g, ' ').trim().length >= 5; }
+  function gstHasAddr(l) { var t = function (v) { return String(v || '').replace(/\s+/g, ' ').trim().length >= 5; }; return !!l && (t(l.addr) || t(l.officeaddr)); }
   function gstIssue(l) {
     if (!feeInvoiceQualifies(l) || feeActiveInvoice(l)) return null;
     if (!gstHasAddr(l)) return null;
-    var c = gstCfg(), mode = feeGstMode(l), pos = gstStateOf(l.addr), sp = feeGstSplit(l.deductions, mode, pos.inter);
+    var c = gstCfg(), mode = feeGstMode(l), pos = gstStateFor(l), sp = feeGstSplit(l.deductions, mode, pos.inter);
     var inv = { no: gstNextNo('INV', l.disb), date: l.disb, base: Math.round(Number(l.deductions) || 0), mode: mode,
                 fee: sp.fee, cgst: sp.cgst, sgst: sp.sgst, igst: sp.igst || 0, roundOff: sp.roundOff, total: sp.total, pos: { code: pos.code, name: pos.name, how: pos.how },
                 gstin: c.gstin, status: 'issued', at: Date.now(), by: _by(), party: _party(l) };
@@ -267,8 +280,16 @@
     var inv = feeActiveInvoice(rec), q = feeInvoiceQualifies(rec);
     if (inv) {
       var mode = feeGstMode(rec), base = Math.round(Number(rec.deductions) || 0);
-      var _pos = gstStateOf(rec.addr), _was = (inv.pos && inv.pos.code) || gstCfg().stateCode;
-      if (q && base === inv.base && mode === inv.mode && _pos.code === _was) return '';
+      var _pos = gstStateFor(rec), _was = (inv.pos && inv.pos.code) || gstCfg().stateCode;
+      var _bg = gstinOk(rec.bgstin) ? String(rec.bgstin).replace(/\s+/g, '').toUpperCase() : '', _bgWas = (inv.party && inv.party.bgstin) || '';
+      if (q && base === inv.base && mode === inv.mode && _pos.code === _was && _bg === _bgWas) return '';
+      if (q && base === inv.base && mode === inv.mode && _bg !== _bgWas) {
+        if (confirm('The borrower’s GSTIN ' + (_bg ? ('is now ' + _bg) : 'has been removed') + ', but tax invoice ' + inv.no + ' was issued ' + (_bgWas ? ('to GSTIN ' + _bgWas) : 'as unregistered') + '.\n\nAn issued invoice cannot be edited.\n\nOK = cancel it with a credit note and issue a corrected invoice\nCancel = keep the invoice as issued')) {
+          gstCancel(rec, 'Recipient GSTIN corrected'); var nn = gstIssue(rec);
+          return nn ? ('Invoice ' + inv.no + ' cancelled, ' + nn.no + ' issued') : ('Invoice ' + inv.no + ' cancelled');
+        }
+        return '';
+      }
       var now = q ? feeGstSplit(base, mode).total : 0;
       var why = q ? ('Tax invoice ' + inv.no + ' was issued for ' + inr(inv.total) + '. With the change just made, the processing charge comes to ' + inr(now) + '.')
                   : ('Tax invoice ' + inv.no + ' (' + inr(inv.total) + ') was issued for this loan, which no longer has a taxable processing charge.');
@@ -328,7 +349,7 @@
       + (isCN ? 'Credit note no.' : 'Invoice no.') + ' <b>' + _e(doc.no) + '</b><br>Date <b>' + _e(_d(doc.date)) + '</b><br>'
       + (isCN ? ('Against invoice <b>' + _e(doc.against) + '</b><br>dated <b>' + _e(_d(doc.againstDate)) + '</b><br>') : '')
       + 'Place of supply <b>' + _e(pos.name) + ' (' + _e(pos.code) + ')</b><br>Reverse charge <b>No</b></div></div></div>'
-      + '<div class="two"><div><div class="lb">' + (isCN ? 'Issued to' : 'Billed to') + '</div><div style="line-height:1.55"><b>' + _e(p.name) + '</b>' + (so ? ('<br>' + _e(so)) : '') + (p.addr ? ('<br>' + _e(p.addr)) : '') + '<br><span class="lb">State</span> ' + _e(pos.name) + ' &nbsp;<span class="lb">State code</span> ' + _e(pos.code) + '<br><span class="lb">GSTIN</span> Unregistered</div></div>'
+      + '<div class="two"><div><div class="lb">' + (isCN ? 'Issued to' : 'Billed to') + '</div><div style="line-height:1.55"><b>' + _e(p.name) + '</b>' + (so ? ('<br>' + _e(so)) : '') + (p.addr ? ('<br>' + _e(p.addr)) : '') + (p.officeaddr ? ('<br><span class="lb">Place of business</span> ' + _e(p.officeaddr)) : '') + '<br><span class="lb">State</span> ' + _e(pos.name) + ' &nbsp;<span class="lb">State code</span> ' + _e(pos.code) + '<br><span class="lb">GSTIN</span> ' + (p.bgstin ? ('<b>' + _e(p.bgstin) + '</b>') : 'Unregistered') + '</div></div>'
       + '<div><div class="lb">Loan</div><div style="line-height:1.55">A/C <b>' + _e(p.acno) + '</b><br>Amount sanctioned ₹' + _m(p.principal) + (p.disb ? ('<br>Disbursed ' + _e(_d(p.disb))) : '')
       + (p.interestOnly ? '<br>Interest-only loan' : (p.tenure ? ('<br>' + _e(p.type || 'Loan') + ' · ' + p.tenure + ' months') : '')) + '</div></div></div>'
       + '<table><colgroup><col style="width:34px"><col><col style="width:74px"><col style="width:130px"></colgroup>'
@@ -517,7 +538,7 @@
   }
   function repGstCSV() {
     var D = repGstData();
-    var rows = D.docs.map(function (d) { var s = d.kind === 'CN' ? -1 : 1; return [_d(d.date), d.kind === 'CN' ? 'Credit note' : 'Invoice', d.no, d.against || '', d.name, d.acno, 'Unregistered', ((d.pos && d.pos.code) || gstCfg().stateCode) + '-' + ((d.pos && d.pos.name) || gstCfg().stateName), '997113', (s * d.fee).toFixed(2), '18', (s * d.cgst).toFixed(2), (s * d.sgst).toFixed(2), (s * (d.igst || 0)).toFixed(2), (s * (d.roundOff || 0)).toFixed(2), (s * d.total).toFixed(2), d.status === 'cancelled' ? 'cancelled' : '']; });
+    var rows = D.docs.map(function (d) { var s = d.kind === 'CN' ? -1 : 1; return [_d(d.date), d.kind === 'CN' ? 'Credit note' : 'Invoice', d.no, d.against || '', d.name, d.acno, (d.party && d.party.bgstin) || 'Unregistered', ((d.pos && d.pos.code) || gstCfg().stateCode) + '-' + ((d.pos && d.pos.name) || gstCfg().stateName), '997113', (s * d.fee).toFixed(2), '18', (s * d.cgst).toFixed(2), (s * d.sgst).toFixed(2), (s * (d.igst || 0)).toFixed(2), (s * (d.roundOff || 0)).toFixed(2), (s * d.total).toFixed(2), d.status === 'cancelled' ? 'cancelled' : '']; });
     repCSV('GST_Invoices_' + D.ym + '.csv', ['Date', 'Type', 'Number', 'Against invoice', 'Borrower', 'A/C', 'Recipient GSTIN', 'Place of supply', 'SAC', 'Taxable value', 'GST rate %', 'CGST', 'SGST', 'IGST', 'Round off', 'Total', 'Status'], rows);
   }
   function repGstPrint() {
@@ -538,11 +559,13 @@
     if (!ded) return '';
     if (!_iso(probe.disb)) return 'GST applies to loans disbursed on or after ' + _d(c.from) + '.';
     if (probe.disb < c.from) return 'No GST — disbursed before ' + _d(c.from) + '.';
-    var pos = gstStateOf(probe.addr), sp = feeGstSplit(ded, feeGstMode(probe), pos.inter), s;
+    var pos = gstStateFor(probe), sp = feeGstSplit(ded, feeGstMode(probe), pos.inter), s;
     var parts = pos.inter ? ('IGST ' + _m(sp.igst) + ' — customer in ' + pos.name) : ('CGST ' + _m(sp.cgst) + ' + SGST ' + _m(sp.sgst));
     if (feeGstMode(probe) === 'incl') s = 'Fee ₹' + _m(sp.fee) + ' + GST ₹' + _m(sp.gst) + ' (' + parts + ') inside ₹' + _m(sp.total) + '.';
     else s = 'GST ₹' + _m(sp.gst) + ' (' + parts + ')' + (sp.roundOff ? (', round off ' + _m(sp.roundOff)) : '') + ' — kept back ₹' + _m(sp.total) + '.';
     if (!gstHasAddr(probe)) s += ' <b>Add the address</b> — the invoice needs it.';
+    if (probe.bgstin && !gstinOk(probe.bgstin)) s += ' <b>GSTIN looks wrong</b> (15 characters, e.g. 09ABCDE1234F1Z5) — it will not be printed until corrected.';
+    else if (probe.bgstin) s += ' Billed to GSTIN ' + _e(String(probe.bgstin).toUpperCase()) + '.';
     var inv = feeActiveInvoice(existing);
     if (inv) s += ' <button type="button" class="lnk" onclick="gstOpenDoc(\'' + _e(inv.no) + '\',\'' + _e(existing.id) + '\')">Tax invoice ' + _e(inv.no) + '</button>';
     else s += ' A tax invoice is issued when you save.';
@@ -557,7 +580,7 @@
   window.gstIssue = gstIssue; window.gstCancel = gstCancel; window.gstOnLoanSave = gstOnLoanSave; window.gstOnLoanDelete = gstOnLoanDelete;
   window.gstDocHTML = gstDocHTML; window.gstOpenDoc = gstOpenDoc; window.gstPrintDoc = gstPrintDoc; window.gstCloseDoc = gstCloseDoc;
   window.gstIssueFor = gstIssueFor; window.gstFormHint = gstFormHint;
-  window.gstStateOf = gstStateOf;
+  window.gstStateOf = gstStateOf; window.gstStateFor = gstStateFor; window.gstinOk = gstinOk;
   window.gstDelete = gstDelete; window.gstCanDelete = gstCanDelete; window.gstHasAddr = gstHasAddr;
   window.repGst = repGst; window.repGstMonth = repGstMonth; window.repGstFill = repGstFill; window.repGstCSV = repGstCSV; window.repGstPrint = repGstPrint;
 })();

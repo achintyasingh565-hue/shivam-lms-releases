@@ -179,7 +179,8 @@
         <div class="fg"><label>Residence</label><select id="m_residence"><option value="">—</option><option>Own</option><option>Rental</option><option>Parent's / Spouse</option><option>Employee Leased</option></select></div>
         <div class="fg"><label>Occupation</label><input id="m_occupation"></div>
         <div class="fg"><label>Designation</label><input id="m_designation"></div>
-        <div class="fg full" style="display:none;"><label>Office Address / Place of Business</label><input id="m_officeaddr"></div>
+        <div class="fg full"><label>Office Address / Place of Business</label><input id="m_officeaddr" onchange="try{recalc()}catch(e){}"></div>
+        <div class="fg"><label>GSTIN <span class="ph-sub">(only if the borrower is GST-registered)</span></label><input id="m_bgstin" maxlength="15" placeholder="e.g. 09ABCDE1234F1Z5" style="text-transform:uppercase" onchange="try{recalc()}catch(e){}"></div>
         </div>
       </div>
 

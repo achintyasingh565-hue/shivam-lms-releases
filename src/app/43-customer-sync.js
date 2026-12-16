@@ -19,7 +19,7 @@
      the whole book (nothing is overwritten), with a restore point first. */
   (function () {
     var FIELDS = [['relname', 'Father’s / husband’s name'], ['reltype', 'Relation'], ['addr', 'Address'], ['dob', 'Date of birth'],
-      ['residence', 'Residence'], ['occupation', 'Occupation'], ['designation', 'Designation'], ['officeaddr', 'Office address'],
+      ['residence', 'Residence'], ['occupation', 'Occupation'], ['designation', 'Designation'], ['officeaddr', 'Office address'], ['bgstin', 'GSTIN'],
       ['ids', 'Identity documents'], ['idproof', ''], ['idtype', ''], ['pan', '']];
     var ONCE_KEY = 'shivam_custsync_v1';
     function _nm(s) { return String(s || '').toLowerCase().replace(/\b(mr|mrs|ms|miss|shri|smt|sri|kumari|km|dr)\b\.?/g, ' ').replace(/[^a-z]+/g, ' ').trim(); }
