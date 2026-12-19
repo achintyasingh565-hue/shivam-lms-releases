@@ -9,6 +9,19 @@ charged, and the instalment itself moves forward, extending the schedule.
 
 ---
 
+## 2.48.0
+
+**Delete a cancelled GST invoice and its credit note.**
+- Reports → GST Invoices: "delete" now also appears on a CANCELLED invoice
+  (not only the latest one), removing it together with its credit note — when
+  that credit note is the latest. The invoices issued after it move down one
+  number (0002 → 0001, 0003 → 0002 …) so the series has no gap; the confirmation
+  lists every renumbered invoice. Administrator only, asked twice, logged.
+- Each invoice now carries its own id, so an invoice cancelled and reissued in
+  the same moment is never confused with its replacement.
+
+---
+
 ## 2.47.0
 
 **Borrower's GSTIN and place of business.**

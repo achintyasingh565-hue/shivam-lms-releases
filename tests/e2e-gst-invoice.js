@@ -321,5 +321,26 @@ console.log('--- the customer\'s State, the address rule, deleting a test invoic
   chk('loan form: place of business shown, GSTIN field, both saved', [/<div class="fg full"><label>Office Address \/ Place of Business<\/label>/.test(T), /id="m_bgstin"/.test(T), /bgstin:\(\(\$\('m_bgstin'\)/.test(C2)], [true, true, true]);
 }
 
+{
+  // the case in the register: 0001 cancelled by CN 0001 and reissued as 0002 (GST now included)
+  const v = loan({ id: 'V', name: 'Vikash Kumar Singh', acno: 'SE-2627-0015', deductions: 8000 });
+  const other = loan({ id: 'O', acno: 'SE-2627-0016' });
+  const W = world({ loans: [v, other] });
+  W.gstIssue(v);                                   // SE/26-27/0001, GST on top
+  v.gstOnFee = 'incl'; W.gstOnLoanSave(v);         // cancelled by SE/CN/26-27/0001, reissued SE/26-27/0002
+  W.gstIssue(other);                               // SE/26-27/0003
+  let all = W.gstAllDocs();
+  const c1 = all.find((d) => d.no === 'SE/26-27/0001');
+  chk('setup: 0001 cancelled by CN 0001, 0002 and 0003 live', [c1.status, c1.cn, v.feeInvoice.no, other.feeInvoice.no], ['cancelled', 'SE/CN/26-27/0001', 'SE/26-27/0002', 'SE/26-27/0003']);
+  chk('a cancelled invoice can be deleted even though later ones exist', W.gstCanDelete(c1, all), true);
+  chk('  a live invoice that is not the latest still cannot', W.gstCanDelete(all.find((d) => d.no === 'SE/26-27/0002'), all), false);
+  chk('  delete the cancelled pair', W.gstDelete('SE/26-27/0001', 'V'), true);
+  all = W.gstAllDocs();
+  chk('  invoice and credit note gone; later invoices move down — no gap', [all.map((d) => d.no).sort(), v.feeInvoice.no, other.feeInvoice.no],
+    [['SE/26-27/0001', 'SE/26-27/0002'], 'SE/26-27/0001', 'SE/26-27/0002']);
+  chk('  totals: only the live invoices remain', all.reduce((a, d) => a + d.total, 0), v.feeInvoice.total + other.feeInvoice.total);
+  chk('  next invoice and next credit note continue the series', [W.gstNextNo('INV', '2026-12-20'), W.gstNextNo('CN', '2026-12-20')], ['SE/26-27/0003', 'SE/CN/26-27/0001']);
+}
+
 console.log(fails ? '\n' + fails + ' CHECK(S) FAILED' : '\nALL CHECKS PASS');
 process.exitCode = fails ? 1 : 0;

@@ -169,8 +169,12 @@
   }
   function _gstIsDead(d, dead) {
     if (!d || !d.no) return false;
-    var at = d.kind === 'CN' ? (d.invAt || 0) : (d.at || 0), no = d.kind === 'CN' ? d.against : d.no;
-    return (dead || _gstDeadList()).some(function (t) { return t.no === no && t.loanId === d.loanId && (!at || !t.at || t.at === at); });
+    var at = d.kind === 'CN' ? (d.invAt || 0) : (d.at || 0), no = d.kind === 'CN' ? d.against : d.no, uid = d.kind === 'CN' ? (d.invUid || '') : (d.uid || '');
+    return (dead || _gstDeadList()).some(function (t) {
+      if (t.no !== no || t.loanId !== d.loanId) return false;
+      if (t.uid && uid) return t.uid === uid;                       // exact
+      return (!at || !t.at || t.at === at) && (t.total == null || d.total == null || Math.abs(t.total - d.total) < 0.005);
+    });
   }
   /* Restoring a backup ADDS documents; it never drops one this device has. */
   function gstLogMerge(list) {
@@ -196,13 +200,13 @@
   function _invDoc(l, v) {
     return { kind: 'INV', no: v.no, date: v.date, loanId: l.id, acno: (v.party && v.party.acno) || l.acno || '', name: (v.party && v.party.name) || l.name || '',
              base: v.base, mode: v.mode, fee: v.fee, cgst: v.cgst, sgst: v.sgst, igst: v.igst || 0, pos: v.pos || null, roundOff: v.roundOff, total: v.total,
-             status: v.status || 'issued', party: v.party || _party(l), gstin: v.gstin, cn: v.creditNote ? v.creditNote.no : '', at: v.at || 0 };
+             status: v.status || 'issued', party: v.party || _party(l), gstin: v.gstin, cn: v.creditNote ? v.creditNote.no : '', at: v.at || 0, uid: v.uid || '' };
   }
   function _cnDoc(l, v) {
     var cn = v.creditNote;
     return { kind: 'CN', no: cn.no, date: cn.date, loanId: l.id, acno: (v.party && v.party.acno) || l.acno || '', name: (v.party && v.party.name) || l.name || '',
              base: v.base, mode: v.mode, fee: v.fee, cgst: v.cgst, sgst: v.sgst, igst: v.igst || 0, pos: v.pos || null, roundOff: v.roundOff, total: v.total,
-             status: 'issued', party: v.party || _party(l), gstin: v.gstin, against: v.no, againstDate: v.date, reason: cn.reason || '', at: cn.at || 0, invAt: v.at || 0 };
+             status: 'issued', party: v.party || _party(l), gstin: v.gstin, against: v.no, againstDate: v.date, reason: cn.reason || '', at: cn.at || 0, invAt: v.at || 0, invUid: v.uid || '' };
   }
 
   /* Every invoice and credit note this device can see: its own log, plus
@@ -255,7 +259,7 @@
     var c = gstCfg(), mode = feeGstMode(l), pos = gstStateFor(l), sp = feeGstSplit(l.deductions, mode, pos.inter);
     var inv = { no: gstNextNo('INV', l.disb), date: l.disb, base: Math.round(Number(l.deductions) || 0), mode: mode,
                 fee: sp.fee, cgst: sp.cgst, sgst: sp.sgst, igst: sp.igst || 0, roundOff: sp.roundOff, total: sp.total, pos: { code: pos.code, name: pos.name, how: pos.how },
-                gstin: c.gstin, status: 'issued', at: Date.now(), by: _by(), party: _party(l) };
+                gstin: c.gstin, status: 'issued', at: Date.now(), uid: 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), by: _by(), party: _party(l) };
     l.feeInvoice = inv;
     gstLogAdd(_invDoc(l, inv));
     try { logAudit('Tax Invoice Issued', inv.no + ' — ' + (l.name || '') + ' (' + (l.acno || '') + ') ' + inr(inv.total)); } catch (e) {}
@@ -428,7 +432,9 @@
     if (!d || d.kind !== 'INV') return false;
     all = all || gstAllDocs();
     var key = _seriesKey(d.no), n = _seriesNum(d.no);
-    if (all.some(function (x) { return x.kind === 'INV' && _seriesKey(x.no) === key && _seriesNum(x.no) > n; })) return false;
+    /* not the latest: only a CANCELLED invoice (with its credit note) may go —
+       the invoices after it then move down one number, so there is no gap */
+    if (d.status !== 'cancelled' && all.some(function (x) { return x.kind === 'INV' && _seriesKey(x.no) === key && _seriesNum(x.no) > n; })) return false;
     if (d.cn) {
       var cn = all.find(function (x) { return x.kind === 'CN' && x.no === d.cn; });
       if (cn && all.some(function (x) { return x.kind === 'CN' && _seriesKey(x.no) === _seriesKey(cn.no) && _seriesNum(x.no) > _seriesNum(cn.no); })) return false;
@@ -442,28 +448,65 @@
     seq[series] = max;
     try { localStorage.setItem(GSTSEQ, JSON.stringify(seq)); } catch (e) {}
   }
+  /* every invoice after a deleted one moves down by one: 0002 -> 0001 ... */
+  function _renumberAfter(series, fromNum) {
+    var later = gstAllDocs().filter(function (x) { return x.kind === 'INV' && _seriesKey(x.no) === series && _seriesNum(x.no) > fromNum; })
+      .sort(function (a, b) { return _seriesNum(a.no) - _seriesNum(b.no); });
+    var moved = [], log = gstLogLoad(), binDirty = false;
+    var bin = (typeof recycleLoad === 'function') ? recycleLoad() : [];
+    later.forEach(function (doc) {
+      var nu = series + '/' + String(_seriesNum(doc.no) - 1).padStart(4, '0'), old = doc.no;
+      var fix = function (l) {
+        if (!l || l.id !== doc.loanId) return false;
+        var hit = false;
+        [].concat(l.feeInvoice ? [l.feeInvoice] : [], Array.isArray(l.feeInvoiceHistory) ? l.feeInvoiceHistory : []).forEach(function (v) {
+          if (v && v.no === old && (!doc.at || !v.at || v.at === doc.at)) { v.no = nu; hit = true; }
+        });
+        return hit;
+      };
+      ((typeof loans !== 'undefined' && Array.isArray(loans)) ? loans : []).forEach(fix);
+      bin.forEach(function (l) { if (fix(l)) binDirty = true; });
+      log.forEach(function (x) {
+        if (!x || x.loanId !== doc.loanId) return;
+        if (x.kind !== 'CN' && x.no === old) x.no = nu;
+        if (x.kind === 'CN' && x.against === old) x.against = nu;
+      });
+      moved.push(old + ' → ' + nu);
+    });
+    gstLogSave(log);
+    if (binDirty && typeof recycleSave === 'function') { try { recycleSave(bin); } catch (e) {} }
+    return moved;
+  }
   function gstDelete(no, loanId) {
     if (typeof currentUser !== 'undefined' && currentUser && currentUser.role && currentUser.role !== 'admin') { toast('Only an administrator can delete a tax invoice'); return false; }
     var all = gstAllDocs(), d = all.find(function (x) { return x.kind === 'INV' && x.no === no && (!loanId || x.loanId === loanId); });
     if (!d) { toast('Invoice ' + no + ' not found'); return false; }
     if (!gstCanDelete(d, all)) {
-      alert('Invoice ' + no + ' cannot be deleted — a later invoice' + (d.cn ? ' or credit note' : '') + ' has already been issued, and deleting it would leave a gap in the numbering.\n\nCancel it with a credit note instead (edit the loan).');
+      alert('Invoice ' + no + ' cannot be deleted — ' + (d.status === 'cancelled' ? 'a later credit note has already been issued.' : 'later invoices have been issued. Only the latest invoice, or a CANCELLED one, can be deleted.') + '\n\nCancel it with a credit note instead (edit the loan).');
       return false;
     }
+    var _ser = _seriesKey(d.no), _n = _seriesNum(d.no);
+    var _later = all.filter(function (x) { return x.kind === 'INV' && _seriesKey(x.no) === _ser && _seriesNum(x.no) > _n; })
+      .sort(function (a, b) { return _seriesNum(a.no) - _seriesNum(b.no); });
     if (!confirm('DELETE tax invoice ' + no + (d.cn ? (' and its credit note ' + d.cn) : '') + '?\n\n' + (d.name || '') + ' · ' + (d.acno || '') + ' · ₹' + _m(d.total) + '\n\n'
       + 'Only for an invoice raised while testing, or by mistake and never given to the customer.\n'
-      + 'A real invoice must be CANCELLED with a credit note, not deleted — and never delete one already reported in your GST return (GSTR-1).\n\n'
-      + 'The number ' + no + ' will be given to the next invoice.')) return false;
+      + 'Never delete one already reported in your GST return (GSTR-1) — there a cancelled invoice is shown as cancelled.\n\n'
+      + (_later.length
+        ? ('So that the numbers run without a gap, the ' + _later.length + ' later invoice' + (_later.length > 1 ? 's' : '') + ' move' + (_later.length > 1 ? '' : 's') + ' down by one:\n'
+          + _later.slice(0, 6).map(function (x) { return '   ' + x.no + ' → ' + _ser + '/' + String(_seriesNum(x.no) - 1).padStart(4, '0') + '  (' + (x.name || '') + ')'; }).join('\n') + (_later.length > 6 ? '\n   …' : '')
+          + '\nIf you have already given a printed copy of any of these, give the customer the reprinted one.')
+        : ('The number ' + no + ' will be given to the next invoice.')))) return false;
     if (!confirm('Are you sure? This cannot be undone.')) return false;
-    var tomb = { no: d.no, at: d.at || 0, cn: d.cn || '', deletedAt: Date.now(), by: _by() };
+    var tomb = { no: d.no, at: d.at || 0, uid: d.uid || '', total: d.total, cn: d.cn || '', deletedAt: Date.now(), by: _by() };
     /* off the loan (live or in the Recycle Bin), with a tombstone that syncs */
     var touched = null;
     var strip = function (l) {
       if (!l || l.id !== d.loanId) return false;
       var hit = false;
-      if (l.feeInvoice && l.feeInvoice.no === d.no && (!d.at || !l.feeInvoice.at || l.feeInvoice.at === d.at)) { delete l.feeInvoice; hit = true; }
+      var same = function (v) { return v && v.no === d.no && ((d.uid && v.uid) ? v.uid === d.uid : (!d.at || !v.at || v.at === d.at)); };
+      if (same(l.feeInvoice)) { delete l.feeInvoice; hit = true; }
       if (Array.isArray(l.feeInvoiceHistory)) {
-        var keep = l.feeInvoiceHistory.filter(function (v) { return !(v && v.no === d.no && (!d.at || !v.at || v.at === d.at)); });
+        var keep = l.feeInvoiceHistory.filter(function (v) { return !same(v); });
         if (keep.length !== l.feeInvoiceHistory.length) { l.feeInvoiceHistory = keep; hit = true; }
       }
       l.gstDeleted = (Array.isArray(l.gstDeleted) ? l.gstDeleted : []).concat([tomb]);
@@ -476,9 +519,10 @@
     /* off this device's log, and remembered locally for when the loan is gone */
     gstLogSave(gstLogLoad().filter(function (x) { return !(x && x.loanId === d.loanId && ((x.no === d.no && x.kind !== 'CN') || (d.cn && x.no === d.cn && x.kind === 'CN'))); }));
     var dl = gstDelLoad(); dl.push(Object.assign({ loanId: d.loanId }, tomb)); try { localStorage.setItem(GSTDEL, JSON.stringify(dl.slice(-500))); } catch (e) {}
+    var _moved = _later.length ? _renumberAfter(_ser, _n) : [];
     _rollBack(_seriesKey(d.no)); if (d.cn) _rollBack(_seriesKey(d.cn));
     try { if (typeof save === 'function') save(); } catch (e) {}
-    try { logAudit('Tax Invoice Deleted', d.no + (d.cn ? (' + credit note ' + d.cn) : '') + ' — ' + (d.name || '') + ' (' + (d.acno || '') + ') ₹' + _m(d.total) + ' · test / mistake'); } catch (e) {}
+    try { logAudit('Tax Invoice Deleted', d.no + (d.cn ? (' + credit note ' + d.cn) : '') + ' — ' + (d.name || '') + ' (' + (d.acno || '') + ') ₹' + _m(d.total) + ' · test / mistake' + (_moved.length ? (' · renumbered ' + _moved.join(', ')) : '')); } catch (e) {}
     toast('Tax invoice ' + d.no + ' deleted');
     try { repGstFill(); } catch (e) {}
     return true;
