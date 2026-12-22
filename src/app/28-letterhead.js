@@ -376,7 +376,7 @@
     var old = document.title;
     try { document.title = 'Shivam_Enterprises_Letter' + (ref ? ('_' + ref.replace(/[^A-Za-z0-9-]+/g, '-')) : ''); } catch (e) {}
     setTimeout(function () {
-      try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) {}
+      try { if (!(window.nativePrintFrame && window.nativePrintFrame(f.contentWindow))) { f.contentWindow.focus(); f.contentWindow.print(); } } catch (e) {}
       setTimeout(function () { f.remove(); try { document.title = old; } catch (e) {} }, 1500);
     }, 350);
     try { logAudit('Letterhead Letter Printed', ref); } catch (e) {}

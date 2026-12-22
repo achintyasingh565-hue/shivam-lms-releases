@@ -1,0 +1,57 @@
+/* ===== Android phone app (Samsung S26 Ultra and other phones) =====
+   Every rule is scoped to html.is-android, which only the phone app sets
+   (src/app/47-android.js). The Mac / Windows apps never match any of it. */
+
+/* never print the phone controls */
+@media print{
+  #seBottomBar, #seApkUpd{ display:none !important; }
+}
+
+@media screen{
+  html.is-android{ -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+  html.is-android body{ -webkit-tap-highlight-color:transparent; overscroll-behavior-y:none; }
+
+  /* bottom bar — within thumb reach on a 6.9" screen */
+  #seBottomBar{ display:none; }
+  html.is-android body.unlocked #seBottomBar{
+    display:flex; position:fixed; left:0; right:0; bottom:0; z-index:90;
+    height:62px; padding:4px 6px 6px; gap:2px;
+    background:rgba(255,255,255,.97); border-top:1px solid rgba(19,32,59,.10);
+    box-shadow:0 -6px 18px rgba(19,32,59,.08);
+  }
+  html.is-android.dark body.unlocked #seBottomBar{ background:rgba(17,24,39,.97); border-top-color:rgba(255,255,255,.08); }
+  html.is-android.kb-open #seBottomBar{ display:none !important; }
+  #seBottomBar button{
+    flex:1 1 0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    border:0; background:transparent; color:#5b6478; font:600 11px/1.1 inherit; border-radius:12px; padding:4px 0;
+  }
+  #seBottomBar button svg{ display:block; }
+  #seBottomBar button.on{ color:var(--navy,#13203b); background:rgba(201,162,74,.16); }
+  html.dark #seBottomBar button{ color:#9aa4b8; }
+  html.dark #seBottomBar button.on{ color:#f3d48a; background:rgba(201,162,74,.14); }
+
+  /* keep the last rows / buttons clear of the bar */
+  html.is-android body.unlocked .content{ padding-bottom:88px !important; }
+  html.is-android.kb-open body.unlocked .content{ padding-bottom:24px !important; }
+  html.is-android body.unlocked .toast{ bottom:76px; }
+
+  /* comfortable touch targets on the phone (buttons only — tables keep their size) */
+  html.is-android .btn{ min-height:40px; }
+  html.is-android .btn.btn-sm{ min-height:34px; }
+  html.is-android .fg input, html.is-android .fg select, html.is-android .fg textarea{ min-height:42px; font-size:15px; }
+  html.is-android .fg textarea{ min-height:72px; }
+
+  /* wide tables scroll sideways instead of squashing */
+  html.is-android .table-wrap, html.is-android .tbl-wrap{ overflow-x:auto; -webkit-overflow-scrolling:touch; }
+
+
+  /* update offer */
+  #seApkUpd{
+    position:fixed; left:10px; right:10px; bottom:72px; z-index:95; display:flex; align-items:center; gap:8px;
+    background:var(--navy,#13203b); color:#fff; border-radius:14px; padding:10px 10px 10px 14px;
+    box-shadow:0 10px 26px rgba(3,9,22,.35); font-size:13px;
+  }
+  #seApkUpd span{ flex:1; }
+  #seApkUpd button{ border:0; border-radius:10px; padding:8px 12px; font-weight:700; background:#c9a24a; color:#13203b; }
+  #seApkUpd button[data-a="later"]{ background:transparent; color:#fff; padding:8px; }
+}

@@ -883,6 +883,15 @@
       try { var r = await api('/app_settings?select=data,updated_at,updated_by&key=eq.' + encodeURIComponent(key) + '&limit=1', { method: 'GET' });
         if (!r.ok) return null; var rows = await r.json(); return (rows && rows[0]) ? rows[0] : null; } catch (e) { return null; }
     };
+    /* Same read, but tells "no such row yet" (ok:true, row:null) apart from
+       "could not ask" (ok:false). `fields` lets a caller fetch only the
+       timestamp first, so an unchanged setting is not downloaded again. */
+    window.cloudGetSettingEx = async function (key, fields) {
+      if (!session) return { ok: false, signedIn: false };
+      try { var r = await api('/app_settings?select=' + (fields || 'data,updated_at,updated_by') + '&key=eq.' + encodeURIComponent(key) + '&limit=1', { method: 'GET' });
+        if (!r || !r.ok) return { ok: false, signedIn: true };
+        var rows = await r.json(); return { ok: true, signedIn: true, row: (rows && rows[0]) ? rows[0] : null }; } catch (e) { return { ok: false, signedIn: true }; }
+    };
     // Used by the lock screen on a device with NO local users: if this device
     // already has a saved cloud session, load it and return the shared roster so
     // the app can offer "Sign in" (adopt existing accounts) instead of "Set up"

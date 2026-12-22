@@ -186,6 +186,13 @@
       if(!cand && !uname && users.length===1) cand=users[0];
       if(cand && await checkPass(pass, cand.hash)) u=cand;
     }
+    if(u && u.role!=='admin' && window.isAndroidApp && window.isAndroidApp()){
+      /* the phone app is for the Administrator only */
+      try{ logAudit('Phone Sign-in Refused', (u.name||u.user||'')+' is not the Administrator'); }catch(_){}
+      if(sb){ sb.classList.remove('loading'); sb.disabled=false; }
+      $('lockErr').textContent='The phone app is for the Administrator only.';
+      return;
+    }
     if(u){
       saveLockFails({});
       if(String(u.hash).indexOf('pbkdf2$')!==0){
@@ -394,7 +401,7 @@
     if(_seg){ _seg.querySelectorAll('button[data-adm]').forEach(function(b){ var t=b.getAttribute('data-adm'); b.style.display=(isAdmin||t==='whatsapp')?'':'none'; }); }
     if(!isAdmin){ try{ if(typeof admTab==='function') admTab('whatsapp'); }catch(e){} }
   }
-  function toggleTouch(){ const c=lockCfg(); if(!c) return; c.touch=$('secTouch').checked; saveLockCfg(c); toast(c.touch?'Touch ID enabled':'Touch ID disabled'); }
+  function toggleTouch(){ const c=lockCfg(); if(!c) return; c.touch=$('secTouch').checked; saveLockCfg(c); const bio=(window.isAndroidApp&&window.isAndroidApp())?'Fingerprint unlock':'Touch ID'; toast(c.touch?(bio+' enabled'):(bio+' disabled')); }
   function maybeTouch(){
     const c=lockCfg(); const btn=$('touchBtn'); const ph=$('bioPlaceholder');
     if(btn && c && c.touch && window.electronAPI && window.electronAPI.canTouchID){

@@ -1,0 +1,24 @@
+{
+  "name": "shivam-lms-android",
+  "private": true,
+  "description": "Android shell for Shivam Enterprises LMS. Built on GitHub (see .github/workflows/build.yml, job 'android'). Nothing here is used by the Mac/Windows app.",
+  "scripts": {
+    "prepare-web": "node prepare-web.js",
+    "patch-android": "node patch-android.js"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/share": "9.0.3",
+    "@capgo/capacitor-native-biometric": "9.0.2",
+    "@capgo/capacitor-printer": "9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

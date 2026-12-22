@@ -286,7 +286,7 @@
     var old = document.title;
     try { document.title = (l.name || 'Customer').replace(/[^\w -]/g, '') + '_Welcome_Letter'; } catch (e) {}
     setTimeout(function () {
-      try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) {}
+      try { if (!(window.nativePrintFrame && window.nativePrintFrame(f.contentWindow))) { f.contentWindow.focus(); f.contentWindow.print(); } } catch (e) {}
       setTimeout(function () { f.remove(); try { document.title = old; } catch (e) {} }, 1500);
     }, 350);
   };

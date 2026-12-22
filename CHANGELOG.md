@@ -9,6 +9,37 @@ charged, and the instalment itself moves forward, extending the schedule.
 
 ---
 
+## 2.49.0
+
+**Android phone app (built on GitHub, installed as an APK).**
+- New `mobile/` folder: the same app wrapped for Android (Capacitor). The
+  build-and-release run now also makes `Shivam-Enterprises-LMS-<version>.apk`
+  and attaches it to the same GitHub Release. Nothing in the Mac/Windows
+  build changes.
+- On the phone: printing opens Android's print screen (printer or Save as
+  PDF); exports and backups open the share sheet; WhatsApp / SMS / call links
+  open the phone's apps; the back button closes the open window, then goes to
+  the Dashboard; fingerprint / face unlock on the lock screen; a bottom bar
+  (Home, Loans, Payments, Reports, Menu); coming back to the app pulls the
+  latest data and re-locks after the auto-lock time; a newer APK is offered.
+- Only the Administrator account can sign in on the phone.
+- Phone-only layout rules live in `src/styles/09-android.css`, all scoped to
+  the phone app; the desktop never matches them.
+
+**More of the data now syncs between devices** (one shared row in the
+existing `app_settings` table — no new table):
+- late fee %, bounce fee, grace days, manual overdue interest, "overdue from"
+  date, processing-fee %, payers linked by the bank import;
+- message wording, WhatsApp template names, default-notice wording;
+- the GST invoice log, its deletions and its number counter;
+- the NOC / RCP / LTR document register and its counter (merged, so numbers
+  issued on either device are all kept and never repeated).
+- The newer change wins; a new phone takes the computer's values instead of
+  pushing its defaults. The theme and sign-in stay per device. KYC scans in
+  the document vault still stay on the device that holds them.
+
+---
+
 ## 2.48.0
 
 **Delete a cancelled GST invoice and its credit note.**

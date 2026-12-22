@@ -10,6 +10,7 @@
     var old=document.title, t='';
     try{ t=(w.document && w.document.title) || ''; }catch(e){}
     if(t) document.title=t;
+    if(window.nativePrintFrame && window.nativePrintFrame(w)){ setTimeout(function(){ try{ document.title=old; }catch(e){} }, 1500); return; }   /* Android phone app */
     try{ w.focus(); w.print(); }catch(e){}
     setTimeout(function(){ try{ document.title=old; }catch(e){} }, 1500);
   }
