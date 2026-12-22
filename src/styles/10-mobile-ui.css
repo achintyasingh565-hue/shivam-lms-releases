@@ -215,4 +215,32 @@
   html.is-android #loanOverlay .modal-foot .btn-primary{ background:#c9a24a !important; color:#13203b !important; border-color:#c9a24a !important; font-weight:800; }
   #mStepBack, #mStepNext{ display:none; }
   html.is-android #mStepBack, html.is-android #mStepNext{ display:block; }
+  /* the lock screen on the phone: one full-height column, brand on top, form below */
+  html.is-android #lockScreen.show{ display:block !important; padding:0 !important; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    background:linear-gradient(170deg,#13315f 0%,#0b1f4b 48%,#07152f 100%) !important; }
+  html.is-android #lockScreen .auth-wrap{ display:flex !important; flex-direction:column !important; width:100% !important; max-width:none !important;
+    min-height:100vh !important; margin:0 !important; border:0 !important; border-radius:0 !important; box-shadow:none !important; background:transparent !important; overflow:visible !important; }
+  html.is-android #lockScreen .auth-brand{ flex:0 0 auto !important; min-height:0 !important; padding:44px 24px 46px !important; background:transparent !important; border:0 !important; box-shadow:none !important; }
+  html.is-android #lockScreen .auth-brand::before, html.is-android #lockScreen .auth-brand::after{ display:none !important; }
+  html.is-android #lockScreen .auth-seal{ width:78px !important; height:78px !important; margin:0 auto 14px !important; }
+  html.is-android #lockScreen .auth-name{ font-size:23px !important; line-height:1.22 !important; letter-spacing:2.5px !important; color:#ffffff !important; margin:0 !important; }
+  html.is-android #lockScreen .auth-divider{ width:42px !important; margin:12px auto 10px !important; }
+  html.is-android #lockScreen .auth-tag{ font-size:13px !important; color:#e5c879 !important; margin:0 !important; }
+  html.is-android #lockScreen .auth-badge, html.is-android #lockScreen .auth-mark,
+  html.is-android #lockScreen #bioPlaceholder, html.is-android #lockScreen .auth-sec{ display:none !important; }
+  html.is-android #lockScreen .auth-card{ flex:1 1 auto !important; justify-content:flex-start !important; margin-top:-22px !important; padding:28px 22px 34px !important;
+    border-radius:26px 26px 0 0 !important; box-shadow:0 -8px 26px rgba(3,10,24,.28) !important; }
+  html.is-android #lockScreen .auth-welcome{ font-size:25px !important; margin-top:2px !important; }
+  html.is-android #lockScreen .auth-sub{ margin-bottom:20px !important; }
+  html.is-android #lockScreen .auth-label{ font-size:13.5px !important; margin-bottom:7px !important; }
+  html.is-android #lockScreen .auth-field{ min-height:54px !important; padding:0 12px 0 14px !important; border-radius:15px !important; margin-bottom:16px !important; }
+  html.is-android #lockScreen .auth-field input{ flex:1 1 auto !important; min-width:0 !important; width:auto !important; border:0 !important; background:transparent !important;
+    box-shadow:none !important; outline:0 !important; font-size:16px !important; padding:15px 0 !important; min-height:0 !important; border-radius:0 !important; }
+  html.is-android #lockScreen .auth-eye{ flex:none !important; font-size:13.5px !important; padding:8px 4px 8px 10px !important; }
+  html.is-android #lockScreen .auth-row{ margin:2px 0 18px !important; font-size:14px !important; }
+  html.is-android #lockScreen .auth-btn{ min-height:54px !important; font-size:16.5px !important; border-radius:15px !important; }
+  html.is-android #lockScreen .auth-bio{ min-height:52px !important; font-size:15.5px !important; border-radius:15px !important; margin-top:12px !important; }
+  html.is-android #lockScreen .auth-meta{ font-size:12px !important; text-align:center !important; }
+  html.is-android #lockScreen .auth-theme{ position:absolute !important; top:14px !important; right:14px !important; }
 }
+

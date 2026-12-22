@@ -35,7 +35,7 @@
     function S(l) { return (typeof autoStatus === 'function') ? autoStatus(l) : (l.status || ''); }
     function days(a, b) { if (!a || !b) return 0; return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000); }
     function emiOf(l) { var e = Math.round(Number(l && l.emi) || 0); if (!(e > 0) && l && l.interestOnly && typeof monthlyInterestOf === 'function') e = monthlyInterestOf(l); return e; }
-    function initials(n) { var p = String(n || '').trim().split(/\s+/).filter(function (w) { return /[A-Za-z]/.test(w); }); return ((p[0] || '?').charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toUpperCase(); }
+    function initials(n) { var p = String(n || '').trim().split(/\s+/).filter(function (w) { return /[A-Za-z]/.test(w) && !/^(mr|mrs|ms|miss|shri|sri|smt|kumari|km|dr|late)\.?$/i.test(w); });   /* "Mr. Rahul Raj Chaudhary" → RC, not MC */ return ((p[0] || '?').charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toUpperCase(); }
     var PAL = [['#fde8e8', '#b83232'], ['#e9effc', '#2f5bd3'], ['#e6f5ee', '#1f8a5b'], ['#fdf3e1', '#a36a12'], ['#efe9fc', '#6b3fd3'], ['#e6f3f8', '#1d7090']];
     function pal(n) { var h = 0, s = String(n || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return PAL[h % PAL.length]; }
     function ava(n, big) { var c = pal(n); return '<span class="m-av' + (big ? ' big' : '') + '" style="background:' + c[0] + ';color:' + c[1] + '">' + E(initials(n)) + '</span>'; }

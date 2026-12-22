@@ -175,6 +175,23 @@ const SEED = () => {
   });
   chk('sync: list redrawn after a change', d, true);
 
+  /* a hidden toast must not swallow taps on the bottom bar */
+  d = await p.evaluate(async () => {
+    toast('Payment recorded for a borrower with a fairly long name — check'); await new Promise((r) => setTimeout(r, 4200));
+    return ['cust', 'pay', 'reports'].map((s) => { const b = document.querySelector('#seBottomBar button[data-sec="' + s + '"]'), r = b.getBoundingClientRect(); const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!(hit && b.contains(hit)); });
+  });
+  chk('bottom bar: Customers / Payments / Reports receive taps after a toast', d, [true, true, true]);
+
+  /* the lock screen fits the phone: one column, Show inside the password box */
+  d = await p.evaluate(() => {
+    showLock(); const cs = document.getElementById('cloudSignIn'); if (cs) cs.remove();
+    const f = document.getElementById('lockPass').closest('.auth-field').getBoundingClientRect(), e = document.getElementById('pwToggle').getBoundingClientRect();
+    const card = document.getElementById('authCard').getBoundingClientRect();
+    const r = [e.right <= f.right + 0.5, Math.round(card.width) === window.innerWidth, getComputedStyle(document.querySelector('#lockScreen .auth-mark')).display];
+    hideLock(); return r;
+  });
+  chk('lock screen: Show inside the box, full-width card, no second logo', d, [true, true, 'none']);
+
   /* printing the screens never prints the phone layout */
   await p.emulateMedia({ media: 'print' });
   d = await p.evaluate(() => [getComputedStyle(document.getElementById('mApp')).display, getComputedStyle(document.getElementById('seBottomBar')).display]);

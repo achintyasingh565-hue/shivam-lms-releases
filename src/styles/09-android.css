@@ -34,6 +34,9 @@
   html.is-android body.unlocked .content{ padding-bottom:88px !important; }
   html.is-android.kb-open body.unlocked .content{ padding-bottom:24px !important; }
   html.is-android body.unlocked .toast{ bottom:76px; }
+  /* a hidden toast is only transparent, and it sits over the middle of the
+     bottom bar — so taps on Customers / Payments / Reports landed on it */
+  html.is-android .toast:not(.show){ pointer-events:none; visibility:hidden; }
 
   /* comfortable touch targets on the phone (buttons only — tables keep their size) */
   html.is-android .btn{ min-height:40px; }

@@ -9,6 +9,20 @@ charged, and the instalment itself moves forward, extending the schedule.
 
 ---
 
+## 2.50.1
+
+**Phone app fixes.**
+- Bottom bar: Customers, Payments and Reports did not respond after any
+  message had popped up — the faded-out message stayed over the middle of the
+  bar and took the tap. A hidden message no longer catches taps.
+- Lock screen redesigned for the phone: brand on top, the sign-in form in one
+  full-width card, the Show button inside the password box, no second logo,
+  larger fields and buttons, light and dark.
+- Customer initials skip Mr. / Mrs. / Shri / Smt. / Dr. ("Mr. Rahul Raj
+  Chaudhary" shows RC, not MC).
+
+---
+
 ## 2.50.0
 
 **Phone screens for the Android app** (the computer app is unchanged).
