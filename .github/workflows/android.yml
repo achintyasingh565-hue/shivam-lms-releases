@@ -1,0 +1,92 @@
+name: android-apk
+
+on:
+  workflow_run:
+    workflows: ['build-and-release']
+    types: [completed]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion != 'cancelled' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Android SDK licences + platform
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKM" ]; then
+            yes | "$SDKM" --licenses > /dev/null || true
+            "$SDKM" "platforms;android-37" > /dev/null || true
+          fi
+
+      - name: Build the front end
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+
+      - name: Prepare the Android project
+        working-directory: mobile
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          npm ci
+          node prepare-web.js
+          npx cap add android
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/shivam.jks"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/shivam.jks" >> "$GITHUB_ENV"
+            export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/shivam.jks"
+          fi
+          node patch-android.js
+
+      - name: Build the APK
+        working-directory: mobile/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          VER=$(node -p "require('../../package.json').version")
+          if [ -n "$ANDROID_KEYSTORE_FILE" ]; then
+            ./gradlew assembleRelease --no-daemon --stacktrace
+            SRC=app/build/outputs/apk/release/app-release.apk
+          else
+            ./gradlew assembleDebug --no-daemon --stacktrace
+            SRC=app/build/outputs/apk/debug/app-debug.apk
+          fi
+          mkdir -p ../../dist-android
+          cp "$SRC" "../../dist-android/Shivam-Enterprises-LMS-$VER.apk"
+
+      - name: Keep the APK with this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: dist-android/*.apk
+
+      - name: Attach the APK to the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          REPO=achintyasingh565-hue/shivam-lms-releases
+          gh release view "v$VER" --repo "$REPO" > /dev/null 2>&1 || \
+            gh release create "v$VER" --repo "$REPO" --title "$VER" --notes "Shivam Enterprises LMS $VER"
+          gh release upload "v$VER" dist-android/*.apk --repo "$REPO" --clobber
