@@ -9,12 +9,38 @@ charged, and the instalment itself moves forward, extending the schedule.
 
 ---
 
+## 2.50.0
+
+**Phone screens for the Android app** (the computer app is unchanged).
+- The phone no longer shows the computer layout squeezed down. New screens:
+  Home (this month's collection, overdue / due this week / cheques / charges,
+  who needs attention today with a WhatsApp reminder), Customers (one
+  searchable list, overdue first, filters), a customer (Call / WhatsApp / SMS /
+  Edit, loans as cards with progress, guarantor, documents from the camera),
+  a loan (amount left, Record payment, statement, receipt, notice, coming
+  instalments, payment history, More: edit, schedule, restructure,
+  foreclose, charges, No Dues, loan file, welcome letter), Payments (record,
+  recent payments with receipts, charges, bulk entry, bank statement,
+  register) and More (notices, certificates, messages, letterhead, loan
+  documents, proposal, reports, administration, sync, theme, lock).
+- Record payment is a bottom sheet: amount pre-filled with the EMI, one-tap
+  Interest only / Full (or Interest / Principal back on a byaj loan), mode as
+  buttons (Cash, UPI, NEFT, IMPS, RTGS, Cheque), optional WhatsApp receipt
+  message. It is saved by the same code as the Payments tab.
+- The loan form opens full screen with its tabs as steps and Back / Next.
+- Back button: closes the sheet or form, then goes back screen by screen.
+- Everything reads the existing records and calls the existing functions —
+  no change to interest, late fees, numbering or sync.
+
+---
+
 ## 2.49.0
 
 **Android phone app (built on GitHub, installed as an APK).**
 - New `mobile/` folder: the same app wrapped for Android (Capacitor). The
-  build-and-release run now also makes `Shivam-Enterprises-LMS-<version>.apk`
-  and attaches it to the same GitHub Release. Nothing in the Mac/Windows
+  new `android-apk` workflow starts by itself when build-and-release finishes,
+  makes `Shivam-Enterprises-LMS-<version>.apk` and attaches it to the same
+  GitHub Release. Nothing in the Mac/Windows
   build changes.
 - On the phone: printing opens Android's print screen (printer or Save as
   PDF); exports and backups open the share sheet; WhatsApp / SMS / call links

@@ -68,7 +68,7 @@ const STUB = () => {
     touchBtn: document.getElementById('touchBtn') ? document.getElementById('touchBtn').textContent.trim() : '',
     touchRow: document.getElementById('touchRow') ? document.getElementById('touchRow').textContent.trim() : ''
   }));
-  chk('android: detected, bottom bar Home/Loans/Payments/Reports/Menu', [d.android, d.cls, d.bar], [true, true, ['Home', 'Loans', 'Payments', 'Reports', 'Menu']]);
+  chk('android: detected, bottom bar Home/Customers/Payments/Reports/More', [d.android, d.cls, d.bar], [true, true, ['Home', 'Customers', 'Payments', 'Reports', 'More']]);
   chk('android: back button + resume listeners', d.listeners, ['App:backButton', 'App:resume']);
   chk('android: fingerprint wording', [d.touchBtn, d.touchRow], ['Use fingerprint', 'Allow fingerprint unlock (this phone)']);
 
@@ -145,11 +145,11 @@ const STUB = () => {
     const closed = !document.getElementById('loanOverlay').classList.contains('show');
     const secAfterClose = document.querySelector('.section.active').id;
     back(); await wait(50);
-    const home = document.querySelector('.section.active').id;
+    const home = document.documentElement.classList.contains('m-on') && /^Good/.test(document.querySelector('#mApp .m-title').textContent);
     back(); await wait(50);
     return [open1, closed, secAfterClose, home, window.__calls.some((x) => x[1] === 'minimizeApp')];
   });
-  chk('android: back closes sheet -> Home -> minimise', d, [true, true, 'sec-pay', 'sec-dash', true]);
+  chk('android: back closes the form -> phone Home -> minimise', d, [true, true, 'sec-pay', true, true]);
 
   /* bottom bar navigates and marks the current tab */
   d = await p.evaluate(async () => {

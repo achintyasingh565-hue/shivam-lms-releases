@@ -81,6 +81,7 @@
     }catch(e){}
   }
   window.acOpenBorrower=_openBorrower;
+  window.acBuckets=_buckets;   /* read by the phone Home screen (48-mobile-ui.js) */
   window.acOpenCheques=function(){
     try{ if(typeof go==='function') go('pay'); }catch(e){}
     setTimeout(function(){

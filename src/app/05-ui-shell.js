@@ -77,6 +77,7 @@
      typing in a field (so a sync can never wipe half-entered data), and it never
      switches the sub-tab the user is on. */
   window.refreshActiveView=function(){
+    try{ if(typeof window.mobileUiRefresh==='function') window.mobileUiRefresh(); }catch(e){}   /* phone screens (Android app) */
     try{
       if(document.querySelector('.overlay.show')) return;                 // a modal is open — leave it alone
       var active=document.querySelector('.section.active'); if(!active || !active.id) return;

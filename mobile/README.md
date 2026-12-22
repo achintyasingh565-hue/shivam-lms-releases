@@ -1,8 +1,9 @@
 # Shivam LMS — Android app
 
-The phone app is the same app as on the computer, packed for Android. GitHub
-builds it in the same **build-and-release** run as the Mac and Windows apps
-and attaches `Shivam-Enterprises-LMS-<version>.apk` to the release.
+The phone app is the same app as on the computer, packed for Android. The
+**android-apk** workflow (`.github/workflows/android.yml`) starts by itself
+when **build-and-release** finishes and attaches
+`Shivam-Enterprises-LMS-<version>.apk` to the same release.
 
 ## One-time setup (signing key)
 

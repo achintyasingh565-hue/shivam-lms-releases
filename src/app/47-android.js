@@ -16,7 +16,8 @@
                          (checked in tryUnlock, 13-security-lock.js).
        * Coming back   – returning to the app pulls the latest data at once and
                          locks it if it was away longer than the auto-lock time.
-       * Bottom bar    – Home / Loans / Payments / Reports / Menu within thumb reach.
+       * Bottom bar    – Home / Customers / Payments / Reports / More within thumb reach
+                         (the screens behind it are in 48-mobile-ui.js).
        * Updates       – a new APK on GitHub Releases is offered once a day. */
   (function () {
     var CAP = window.Capacitor;
@@ -146,7 +147,7 @@
       var list = [];
       Array.prototype.forEach.call(document.querySelectorAll('.overlay.show, .reg-overlay, #bulkOverlay, #payRegOverlay, #chgRegOverlay, #blOverlay'), function (el) { if (_vis(el)) list.push(el); });
       Array.prototype.forEach.call(document.body.children, function (el) {
-        if (list.indexOf(el) >= 0 || el.id === 'lockScreen' || el.id === 'cloudSignIn' || el.id === 'seBottomBar' || el.classList.contains('app') || el.classList.contains('toast')) return;
+        if (list.indexOf(el) >= 0 || el.id === 'lockScreen' || el.id === 'cloudSignIn' || el.id === 'seBottomBar' || el.id === 'mApp' || el.id === 'mSheet' || el.classList.contains('app') || el.classList.contains('toast')) return;
         var s = getComputedStyle(el); if (s.position !== 'fixed' || !_vis(el)) return;
         var r = el.getBoundingClientRect(); if (r.width >= window.innerWidth * 0.9 && r.height >= window.innerHeight * 0.9) list.push(el);
       });
@@ -164,6 +165,7 @@
       var ls = $id('lockScreen'); if (ls && ls.classList.contains('show')) { N('App', 'minimizeApp').catch(function () {}); return; }
       var cs = $id('cloudSignIn'); if (cs && _vis(cs)) { N('App', 'minimizeApp').catch(function () {}); return; }
       var app = document.querySelector('.app'); if (app && app.classList.contains('nav-open')) { app.classList.remove('nav-open'); return; }
+      var ms = $id('mSheet'); if (ms && ms.classList.contains('show') && typeof window.mobileCloseSheet === 'function') { window.mobileCloseSheet(); return; }
       var top = _topSheet();
       if (top) {
         try { document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); } catch (e) {}
@@ -174,8 +176,9 @@
         }, 60);
         return;
       }
+      if (typeof window.mobileBack === 'function' && window.mobileBack()) return;   /* phone screens */
       var act = document.querySelector('.section.active'), sec = act && act.id ? act.id.replace(/^sec-/, '') : 'dash';
-      if (sec !== 'dash' && typeof go === 'function') { go('dash'); return; }
+      if (sec !== 'dash' && typeof go === 'function' && typeof window.mobileBack !== 'function') { go('dash'); return; }
       N('App', 'minimizeApp').catch(function () {});
     }
     try { CAP.addListener('App', 'backButton', function () { try { _back(); } catch (e) {} }); } catch (e) {}
@@ -199,10 +202,10 @@
     /* ---------------- bottom bar ---------------- */
     var TABS = [
       { sec: 'dash', label: 'Home', ic: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>' },
-      { sec: 'cust', label: 'Loans', ic: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.6-3.4 2.9-5.2 5.5-5.2s4.9 1.8 5.5 5.2"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14.6c1.6.7 2.6 2.4 2.9 5.4"/>' },
+      { sec: 'cust', label: 'Customers', ic: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c.6-3.4 2.9-5.2 5.5-5.2s4.9 1.8 5.5 5.2"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18 14.6c1.6.7 2.6 2.4 2.9 5.4"/>' },
       { sec: 'pay', label: 'Payments', ic: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>' },
       { sec: 'reports', label: 'Reports', ic: '<path d="M5 20V10M12 20V4M19 20v-7"/>' },
-      { sec: '_menu', label: 'Menu', ic: '<path d="M4 7h16M4 12h16M4 17h16"/>' }
+      { sec: '_menu', label: 'More', ic: '<path d="M4 7h16M4 12h16M4 17h16"/>' }
     ];
     function _bar() {
       if ($id('seBottomBar')) return;
@@ -213,6 +216,7 @@
       nav.addEventListener('click', function (e) {
         var b = e.target.closest('button'); if (!b) return;
         var s = b.getAttribute('data-sec');
+        if (typeof window.mobileNav === 'function') { var ap = document.querySelector('.app'); if (ap) ap.classList.remove('nav-open'); window.mobileNav(s); return; }   /* phone screens (48-mobile-ui.js) */
         if (s === '_menu') { if (typeof toggleSidebar === 'function') toggleSidebar(); return; }
         var app = document.querySelector('.app'); if (app) app.classList.remove('nav-open');
         if (typeof go === 'function') go(s);
@@ -226,6 +230,7 @@
     }
     function _mark() {
       var act = document.querySelector('.section.active'), sec = act && act.id ? act.id.replace(/^sec-/, '') : '';
+      if (typeof window.mobileCurrentTab === 'function') sec = window.mobileCurrentTab();
       Array.prototype.forEach.call(document.querySelectorAll('#seBottomBar button'), function (b) { b.classList.toggle('on', b.getAttribute('data-sec') === sec); });
     }
     /* keyboard up: give the screen to the form */
