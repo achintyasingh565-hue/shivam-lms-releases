@@ -43,7 +43,7 @@
     out.sort(function(a,b){
       var an=a.name.toLowerCase().indexOf(q), bn=b.name.toLowerCase().indexOf(q);   // name matches first
       if(an!==bn) return (an<0?99:an)-(bn<0?99:bn);
-      return a.name.localeCompare(b.name);
+      return byName(a,b);
     });
     return out.slice(0,8);
   }

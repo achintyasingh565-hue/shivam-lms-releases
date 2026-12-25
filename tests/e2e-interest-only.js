@@ -16,11 +16,11 @@ const path = require('path');
     // ₹1,00,000 at 2%/month, interest-only. Three ₹2,000 interest payments received.
     loans.splice(0, loans.length, {
       id: 'IO', name: 'Byaj Cust', acno: 'SE-IO', interestOnly: true,
-      principal: 100000, rate: 2, tenure: 0, disb: '2025-01-01', paid: 0,
+      principal: 100000, rate: 2, tenure: 0, disb: repAddMonths(todayISO(), -3), paid: 0,   // interest paid up to today, whatever today is
       payments: [
-        { date: '2025-02-01', mode: 'Cash', amount: 2000, status: 'Cleared' },
-        { date: '2025-03-01', mode: 'Cash', amount: 2000, status: 'Cleared' },
-        { date: '2025-04-01', mode: 'Cash', amount: 2000, status: 'Cleared' }
+        { date: repAddMonths(todayISO(), -2), mode: 'Cash', amount: 2000, status: 'Cleared' },
+        { date: repAddMonths(todayISO(), -1), mode: 'Cash', amount: 2000, status: 'Cleared' },
+        { date: todayISO(), mode: 'Cash', amount: 2000, status: 'Cleared' }
       ]
     });
     let l = loans[0];

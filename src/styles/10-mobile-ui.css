@@ -162,6 +162,18 @@
   .m-links span{ text-align:center; font-size:13px; font-weight:700; color:var(--m-navy); background:var(--m-card); border:1px solid var(--m-line); border-radius:13px; padding:12px 4px; }
   html.dark .m-links span{ color:#dfe5f1; }
 
+  /* collection list and promises */
+  .m-col{ padding:13px 13px 12px; }
+  .m-colh{ display:flex; align-items:center; gap:11px; }
+  .m-col .m-row4{ margin-top:11px; }
+  .m-row4 span.wa{ background:#e8f7ee; border-color:#bfe8cf; color:#137a43; }
+  html.dark .m-row4 span.wa{ background:#15322a; border-color:#1f4a3b; color:#7fd3a6; }
+  .m-row4 span.gold{ background:#c9a24a; border-color:#c9a24a; color:#13203b !important; }
+  .m-red-t{ color:var(--m-red); }
+  .m-prom{ margin-top:12px; padding:10px 12px; border-radius:13px; font-size:13.5px; font-weight:700; background:var(--m-ambbg); color:var(--m-amb); }
+  .m-prom.missed{ background:var(--m-redbg); color:var(--m-red); }
+  .m-prom small{ display:block; font-weight:500; margin-top:2px; }
+
   /* bottom sheets */
   #mSheet.show{ display:block; }
   .m-dim{ position:fixed; inset:0; z-index:96; background:rgba(10,16,30,.48); }
@@ -242,5 +254,11 @@
   html.is-android #lockScreen .auth-bio{ min-height:52px !important; font-size:15.5px !important; border-radius:15px !important; margin-top:12px !important; }
   html.is-android #lockScreen .auth-meta{ font-size:12px !important; text-align:center !important; }
   html.is-android #lockScreen .auth-theme{ position:absolute !important; top:14px !important; right:14px !important; }
+  /* the shared pictures (52-look-core.js) */
+  #mApp .m-bx{ margin:11px 0 7px; } #mApp .m-seg2{ margin:0 0 10px; }
+  #mSheet .m-aft{ border:1px solid var(--m-line); border-radius:12px; padding:9px 12px; } #mSheet .lk-aft > div{ font-size:14px; padding:4px 0; }
+  /* dark: what is chosen, and links, must stand out from the card */
+  html.dark :is(.m-chip.on,.m-seg span.on,.m-btn:not(.gold),.m-fab){ background:#e0b04a !important; border-color:#e0b04a !important; color:#1b1403 !important; }
+  html.dark :is(.m-sec a,.m-more,.m-who a,.m-foot a){ color:#a9c4f2; } html.dark #mApp .red{ color:#ff8f84; } html.dark #mApp .amb{ color:#f0c46c; }
+  html.dark #mApp input[type=date], html.dark #mSheet input[type=date]{ color-scheme:dark; }
 }
-

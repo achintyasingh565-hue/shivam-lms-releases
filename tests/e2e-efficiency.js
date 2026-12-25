@@ -32,9 +32,9 @@ const path = require('path');
     // Case 2 — capping: a loan whose later EMIs are in the FUTURE must not be counted.
     loans.splice(0, loans.length, {
       id: 'E2', name: 'Future Test', acno: 'SE-E2', tenure: 6, emi: 5000,
-      principal: 30000, rate: 0, tpay: 30000, disb: '2026-06-01', paid: 0, payments: []
+      principal: 30000, rate: 0, tpay: 30000, disb: repAddMonths(todayISO(), -3), paid: 0, payments: []   // 3 due, 3 still to come, whatever today is
     });
-    $('effFrom').value = '2026-07-01'; $('effTo').value = '2027-12-01';   // 'to' far in the future
+    $('effFrom').value = repAddMonths(todayISO(), -4); $('effTo').value = repAddMonths(todayISO(), 12);   // 'to' far in the future
     const D2 = repEfficiencyData();
     const r2 = D2.rows.find(r => r.acno === 'SE-E2') || {};
 

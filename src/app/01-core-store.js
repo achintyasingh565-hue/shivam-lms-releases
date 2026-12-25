@@ -90,7 +90,7 @@
       /* localStorage full: the in-localStorage snapshot duplicates the whole book
          (also mirrored in IndexedDB), so free it and retry once before giving up. */
       try{ localStorage.removeItem('shivam_backup_snapshot'); localStorage.setItem(STORE, JSON.stringify(loans)); }
-      catch(e2){ lsOK=false; window._mem = loans; if(!window._storageWarned){ window._storageWarned=true; toast('\u26a0 Device fast-storage is full. Your records are still saved in the app database \u2014 please take a backup now (Administration \u2192 Backup), then contact support to expand storage.'); } }
+      catch(e2){ lsOK=false; window._mem = loans; if(!window._storageWarned){ window._storageWarned=true; toast('\u26a0 Device fast-storage is full. Your records are still saved in the app database \u2014 please take a backup now (Settings \u2192 Backup), then contact support to expand storage.'); } }
     }
     /* Only stamp the timestamp when the loan book itself was actually written.
        Stamping it after a failed write (storage full) made localStorage look as

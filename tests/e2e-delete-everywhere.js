@@ -16,16 +16,18 @@ const path = require('path');
 
   const out = await p.evaluate(() => {
     const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    /* due in 3 days, so an 'EMI due' reminder is still true and not pruned as stale */
+    const D0 = addDaysISO(repAddMonths(todayISO(), -1), 3), DU = repAddMonths(D0, 1);
     loans.splice(0, loans.length,
-      { id: 'DEL',  name: 'Delete Me', acno: 'SE-D001', phone: '9111111111', principal: 100000, rate: 2, tenure: 12, disb: '2025-06-01', due: '2025-07-01' },
-      { id: 'KEEP', name: 'Keep Me',   acno: 'SE-K001', phone: '9222222222', principal: 50000,  rate: 2, tenure: 10, disb: '2025-06-01', due: '2025-07-01' });
+      { id: 'DEL',  name: 'Delete Me', acno: 'SE-D001', phone: '9111111111', principal: 100000, rate: 2, tenure: 12, tint: 24000, tpay: 124000, emi: 10333, disb: D0, due: DU },
+      { id: 'KEEP', name: 'Keep Me',   acno: 'SE-K001', phone: '9222222222', principal: 50000,  rate: 2, tenure: 10, tint: 10000, tpay: 60000, emi: 6000, disb: D0, due: DU });
     try { recomputeAll && recomputeAll(); } catch (e) {}
     save();
 
     // queue a pending auto-reminder for each customer
     localStorage.setItem('shivam_autoqueue_v1', JSON.stringify([
-      { id: 'q1', key: 'emi:DEL:2025-07-01:3',  name: 'Delete Me', phone: '9111111111', acno: 'SE-D001', cat: 'EMI Reminder', vars: {}, msg: 'x', createdAt: Date.now() },
-      { id: 'q2', key: 'emi:KEEP:2025-07-01:3', name: 'Keep Me',   phone: '9222222222', acno: 'SE-K001', cat: 'EMI Reminder', vars: {}, msg: 'y', createdAt: Date.now() }
+      { id: 'q1', key: 'emi:DEL:' + DU + ':3',  name: 'Delete Me', phone: '9111111111', acno: 'SE-D001', cat: 'EMI Reminder', vars: {}, msg: 'x', createdAt: Date.now() },
+      { id: 'q2', key: 'emi:KEEP:' + DU + ':3', name: 'Keep Me',   phone: '9222222222', acno: 'SE-K001', cat: 'EMI Reminder', vars: {}, msg: 'y', createdAt: Date.now() }
     ]));
 
     const cloudCalls = [];

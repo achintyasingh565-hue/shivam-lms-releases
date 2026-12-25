@@ -9,6 +9,84 @@ charged, and the instalment itself moves forward, extending the schedule.
 
 ---
 
+## 3.0.0
+
+- **New look for the Mac / Windows app**: navy side menu, white cards, light and
+  dark. New Home (today's work, month by month, overdue by age, loans by status,
+  latest activity), Customers (one box per EMI, tabs for loans, payments, papers,
+  messages and profile), Payments, Reports, papers with the live paper beside
+  the form, Settings and sign-in. Every earlier function is still there.
+- **Record payment from any page**, with the new due date, balance and overdue
+  amount shown before saving (computer and phone).
+- **Phone app**: EMI boxes, month by month, overdue by age, latest activity,
+  "after this payment", and Reports, Settings and paper screens in the same look.
+- **Customer lists go by name**: every dropdown and list now ignores Mr., Mrs.,
+  M/S, Shri, Smt. and similar. Certificates, charges, proposal and loan
+  documents were not sorted at all before. The title stays on the record and on
+  every paper.
+- **Printed papers are unchanged.** The new look is a screen-only stylesheet
+  (src/styles/11-navy.css, media="screen").
+- Settings: the note that scanned papers never go to the cloud was out of date.
+- No change to calculations, saved data, cloud sync or the database.
+
+## 2.51.0
+
+- **Loan Book Check** (Reports, and More on the phone): loans whose figures do
+  not agree with each other. Open the loan, or mark it as correct. Changing the
+  amount, rate, months, EMI or total of a restructured loan now asks first.
+- **Promise to pay**: note the date and amount a customer promised (Action
+  Centre on the computer; loan and collection list on the phone). Missed and
+  today's promises come first; it goes quiet once the money is received.
+- **Collection list** (phone Home): who to collect from now, with Call,
+  WhatsApp, Promise and Paid on each row.
+- **KYC documents in the cloud**: a private store only allowed logins can open.
+  The computer keeps every file; the phone downloads one when it is opened.
+  Documents follow a corrected name or phone number.
+- **Next Due Date typed by hand**: moves on as soon as that instalment is paid,
+  even early. The first date typed on an interest-only loan is no longer lost.
+- Database: tables kyc_docs and staff_access, private bucket kyc-docs (see
+  supabase/schema.sql). Existing tables are unchanged.
+
+---
+
+## 2.50.3
+
+**Bug fixes (computer and phone).**
+- Next Due Date typed by hand: once that instalment is paid the date moves to
+  the next month. On a byaj loan it stayed frozen, so Reminders kept listing a
+  customer who had paid. Paid on the due date itself, it now moves the same day.
+- Byaj loan with a typed due date still ahead is not marked Overdue before it
+  (the rule EMI loans already had).
+- Byaj schedule: the schedule window and Reports > EMI Schedule (screen, CSV,
+  print) list the interest month by month and the principal returned. The
+  window used to show the interest as EMIs paying the principal off.
+- EMI schedule: the forecast balance comes down to nil (plus unpaid charges)
+  after a part-payment; it could stop short by the part-paid amount.
+- Phone: "EMIs paid" on a restructured loan counts the new plan only; byaj
+  loans show the months of interest paid and the principal returned; repaid
+  loans say "Fully repaid"; report and message screens fit the phone's width.
+- Tests: seven outdated checks brought up to date, so a failure means a fault.
+
+---
+
+## 2.50.2
+
+**Interest-only (byaj) loans: interest now follows the principal still owed.**
+- When part of the principal is returned, the monthly interest drops from the
+  next month on: ₹2,00,000 @ 2% with ₹1,50,000 returned is ₹1,000 a month,
+  not ₹4,000. Each month's interest is charged on the principal owed at the
+  start of that month.
+- So paying the new, lower interest keeps the loan current: no false
+  "Overdue", the next due date moves on, and Reminders, the default notice,
+  the No Dues check, the payment screens (desktop and phone) and the overdue
+  interest charge all use the lower figure.
+- The loan form's Monthly EMI for a byaj loan shows the interest on the
+  principal still owed.
+- Nothing changes for a byaj loan with no principal returned, or for EMI loans
+  (a lump sum paid ahead is still counted ahead; a hand-set EMI is kept).
+
+---
+
 ## 2.50.1
 
 **Phone app fixes.**

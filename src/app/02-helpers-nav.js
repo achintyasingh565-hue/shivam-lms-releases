@@ -21,6 +21,15 @@
     var n=Math.round(Number(l&&l.tenure)||0);
     return n>0 ? String(n) : '\u2014';
   }
+  /* Lists of customers go by the person's NAME. Most names in the book start
+     with a title, and sorting "Mr. Anil" and "Mrs. Asha" as written put every
+     Mr. before every Mrs. — nobody was where you would look for them. The title
+     stays on the record and on every document; only the lists look past it. */
+  function plainName(n){
+    var s=String(n==null?'':n).trim(), t=s.replace(/^(?:(?:mr|mrs|ms|miss|mister|shri|shree|sri|smt|shrimati|kumari|km|dr|late|m\/s|messrs)(?:\.\s*|\s+)|(?:\u0936\u094d\u0930\u0940\u092e\u0924\u0940|\u0936\u094d\u0930\u0940|\u0938\u0941\u0936\u094d\u0930\u0940)\s+)+/i,'').trim();
+    return t||s;
+  }
+  function byName(a,b){ return plainName(a&&a.name).localeCompare(plainName(b&&b.name),undefined,{sensitivity:'base'}) || String((a&&a.acno)||'').localeCompare(String((b&&b.acno)||''),undefined,{numeric:true}); }
   function inrPlain(n){ n=Number(n)||0; return n.toLocaleString('en-IN',{maximumFractionDigits:0}); }
   /* Anything that is not a 'YYYY-MM-DD' date is shown as it is rather than
      thrown on (a number has no .split) or printed as "undefined-undefined-". */
@@ -74,7 +83,7 @@
   }
 
   /* ---------- navigation ---------- */
-  const titles = {dash:['Dashboard','Overview of your finance office'], loans:['Loan Records','All borrower loan accounts'], cust:['Customers & Loans','Borrowers, their loans, payments & documents'], cert:['Certificates','Generate No Dues Certificate & Acknowledgement Receipt'], defaults:['Default Notices','Issue default & demand notices to overdue borrowers'], proposal:['Proposal Form','Loan application proposal form'], hpfile:['Loan Documents','File cover, loan agreement & security documents'], messages:['Reminders & Messages','Payment reminders, greetings & notices'], backup:['Administration','Users, roles, security, backup & data management'], pay:['Payments','Record and track cash, cheque & online payments'], reports:['Reporting Center','Operational reports, registers & statements']};
+  const titles = {dash:['Dashboard','Overview of your finance office'], loans:['Loan Records','All borrower loan accounts'], cust:['Customers & Loans','Borrowers, their loans, payments & documents'], cert:['Certificates','Generate No Dues Certificate & Acknowledgement Receipt'], defaults:['Default Notices','Issue default & demand notices to overdue borrowers'], proposal:['Proposal Form','Loan application proposal form'], hpfile:['Loan Documents','File cover, loan agreement & security documents'], messages:['Reminders and messages','Payment reminders, greetings & notices'], backup:['Settings','Users, roles, security, backup & data management'], pay:['Payments','Record and track cash, cheque & online payments'], reports:['Reports','Registers, statements and accounts']};
   /* ================= REPORTING CENTRE ================= */
   let _repView='collection';
   function renderReports(){ setReportView(_repView); }
@@ -82,7 +91,7 @@
     try{ if(typeof recomputeAll==='function') recomputeAll(); }catch(e){}   // reports always reflect the latest payments
     _repView=v;
     var seg=$('repseg'); if(seg){ [...seg.children].forEach(b=>b.classList.toggle('active', b.dataset.r===v)); }
-    var fn={collection:repCollection, cashbook:repCashbook, cheque:repCheque, online:repOnline, status:repStatus, overdue:repOverdue, schedule:repSchedule, statement:repStatement, interest:repInterest, efficiency:repEfficiency, pnl:repPnl, gst:(typeof repGst==='function'?repGst:null), docs:(typeof repDocs==='function'?repDocs:null)}[v];
+    var fn={collection:repCollection, cashbook:repCashbook, cheque:repCheque, online:repOnline, status:repStatus, overdue:repOverdue, schedule:repSchedule, statement:repStatement, interest:repInterest, efficiency:repEfficiency, pnl:repPnl, gst:(typeof repGst==='function'?repGst:null), check:(typeof repCheck==='function'?repCheck:null), docs:(typeof repDocs==='function'?repDocs:null)}[v];
     if(fn) fn();
   }
   if($('repseg')) $('repseg').addEventListener('click', e=>{ var b=e.target.closest('button'); if(b&&b.dataset.r) setReportView(b.dataset.r); });
@@ -462,8 +471,8 @@
 
   /* =============== 5. CUSTOMER STATEMENT =============== */
   function repStatement(){
-    var opts=loans.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''))
-      .map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+' &mdash; '+esc(l.acno||'')+'</option>').join('');
+    var opts=loans.slice().sort(byName)
+      .map(l=>'<option value="'+esc(l.id)+'">'+esc(plainName(l.name))+' &mdash; '+esc(l.acno||'')+'</option>').join('');
     $('repBody').innerHTML =
       '<div class="panel"><div class="panel-head"><div class="t"><h3>Customer Statement</h3>'
       +'<p>Full statement of account for one borrower &mdash; loan terms, every payment and the balance.</p></div>'

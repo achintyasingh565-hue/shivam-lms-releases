@@ -1,5 +1,5 @@
-// Proves the certificate form, loan-documents form and the sign-in card widen to
-// use a big monitor instead of sitting as a small centered island (860px / 940px).
+// Proves the certificate form with its live paper, the loan-documents form with
+// its paper, and the sign-in screen use a big monitor instead of sitting as a small centered island (860px / 940px).
 const { chromium } = require('playwright');
 const path = require('path');
 
@@ -15,9 +15,9 @@ const path = require('path');
     const activate = id => { document.querySelectorAll('.section').forEach(s => s.classList.remove('active')); const s = document.getElementById(id); if (s) s.classList.add('active'); };
 
     activate('sec-cert');
-    const certForm = w('#sec-cert .cert-form');
+    const certForm = w('#sec-cert .cert-layout');
     activate('sec-hpfile');
-    const hpForm = w('#sec-hpfile .hp-form');
+    const hpForm = w('#sec-hpfile .hp-layout');
 
     // sign-in card
     let authWrap = 0;
@@ -29,8 +29,8 @@ const path = require('path');
   });
 
   const checks = {
-    'certificate form widens on big screen (>1100px)': out.certForm > 1100,
-    'loan-documents form widens on big screen (>1100px)': out.hpForm > 1100,
+    'certificate form + paper fill a big screen (>1100px)': out.certForm > 1100,
+    'loan documents form + paper fill a big screen (>1100px)': out.hpForm > 1100,
     'sign-in card widens on big screen (>1100px)':       out.authWrap > 1100,
     'no page errors':                                    errs.length === 0
   };

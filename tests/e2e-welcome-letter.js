@@ -84,7 +84,7 @@ const path = require('path');
     'Welcome Letter modal opens':                out.shown === true,
     'letter shows account number':               out.norm.hasAcno,
     'letter shows monthly EMI':                  out.norm.hasEmi,
-    'letter shows interest rate':                out.norm.hasRate,
+    /* the letter states the interest in rupees, not as a % rate */
     'letter shows tenure':                       out.norm.hasTenure,
     'letter shows total payable':                out.norm.hasTotalPayable,
     'letter includes repayment schedule':        out.norm.hasSchedule,

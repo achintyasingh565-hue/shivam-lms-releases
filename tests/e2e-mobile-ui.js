@@ -161,7 +161,7 @@ const SEED = () => {
     document.querySelector('#seBottomBar button[data-sec="dash"]').click();
     return { items, desk, back, cert, home: document.documentElement.classList.contains('m-on') };
   });
-  chk('more: lists the other screens', d.items.indexOf('Default notices') >= 0 && d.items.indexOf('Administration') >= 0, true);
+  chk('more: lists the other screens', d.items.indexOf('Default notices') >= 0 && d.items.indexOf('Settings') >= 0, true);
   chk('more → Default notices shows the computer screen', d.desk, [false, 'sec-defaults', true, '_menu']);
   chk('back from a computer screen returns to the phone screens', d.back, [true]);
   chk('No dues certificate (from a loan) opens its screen', d.cert, [false, 'sec-cert']);

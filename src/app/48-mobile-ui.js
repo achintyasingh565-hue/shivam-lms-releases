@@ -84,13 +84,16 @@
       return { k: 'grn', t: 'On time' };
     }
     function paidCount(l) {
-      if (l.interestOnly) return Number(l.intServiced) || 0;
+      if (l.interestOnly) { var B = (typeof byajSchedule === 'function') ? byajSchedule(l) : null; return B ? B.rows.filter(function (r) { return !r.prin && r.st === 'Paid'; }).length : 0; }
       var e = emiOf(l), n = Math.round(Number(l.tenure) || 0);
       if (!(e > 0)) return 0;
-      var c = Math.floor((Number(l.paid) || 0) / e);
+      /* after a restructure only money received on the NEW plan counts towards it */
+      var c = Math.floor((Math.max(0, (Number(l.paid) || 0) - (Number(l.paidBase) || 0)) + 1) / e);
       return n > 0 ? Math.min(n, c) : c;
     }
-    function progress(l) { var paid = Number(l.paid) || 0, out = Number(l.outstanding) || 0, tot = paid + out; return { paid: paid, tot: tot, pct: tot > 0 ? Math.max(0, Math.min(100, Math.round(paid / tot * 100))) : 100 }; }
+    function progress(l) {
+      if (l.interestOnly) { var P = Number(l.principal) || 0, bk = (l.payments || []).reduce(function (a, p) { return a + (p && p.status === 'Cleared' && p.kind === 'principal' ? (Number(p.amount) || 0) : 0); }, 0); return { paid: Math.min(P, bk), tot: P, pct: P > 0 ? Math.min(100, Math.round(bk / P * 100)) : 100 }; }   /* byaj: principal returned */
+      var paid = Number(l.paid) || 0, out = Number(l.outstanding) || 0, tot = paid + out; return { paid: paid, tot: tot, pct: tot > 0 ? Math.max(0, Math.min(100, Math.round(paid / tot * 100))) : 100 }; }
     function monthCollected() {
       var m = T().slice(0, 7), sum = 0, n = 0;
       L().forEach(function (l) { (l.payments || []).forEach(function (p) { if (p && p.status === 'Cleared' && String(p.date || '').slice(0, 7) === m) { sum += Number(p.amount) || 0; n++; } }); });
@@ -178,6 +181,7 @@
       try {
         if (c.s === 'cust') html = c.key ? custScreen(c.key) : custList();
         else if (c.s === 'loan') html = loanScreen(c.id);
+        else if (c.s === 'collect') html = collectScreen();
         else if (c.s === 'pay') html = payScreen();
         else html = homeScreen();
       } catch (e) { html = '<div class="m-empty">Could not draw this screen.<br><small>' + E(e && e.message) + '</small></div>'; }
@@ -202,13 +206,16 @@
       var soonAmt = B.soon.reduce(function (a, x) { return a + (Number(x.amt) || 0); }, 0);
       var chqAmt = B.cheques.reduce(function (a, x) { return a + (Number(x.amt) || 0); }, 0);
       var month = new Date().toLocaleString('en-IN', { month: 'long' });
-      var att = B.overdue.slice(0, 5).map(function (x) { return { x: x, k: 'od' }; })
+      /* a customer who promised a later day is not chased before it; missed and today's promises come first */
+      var P = B.promised || [], later = {}, first = P.filter(function (x) { return x.p.st !== 'open'; }).slice(0, 4), inFirst = {};
+      P.forEach(function (x) { if (x.p.st === 'open') later[x.id] = 1; }); first.forEach(function (x) { inFirst[x.id] = 1; });
+      var att = first.map(function (x) { return { x: x, k: 'pr' }; }).concat(B.overdue.filter(function (x) { return !later[x.id] && !inFirst[x.id]; }).slice(0, 5).map(function (x) { return { x: x, k: 'od' }; }))
         .concat(B.soon.filter(function (x) { return /today/.test(x.sub); }).slice(0, 4).map(function (x) { return { x: x, k: 'du' }; }));
       var rows = att.map(function (r) {
         var x = r.x;
         return '<div class="m-li" data-a="loan" data-id="' + E(x.id) + '">' + ava(x.name) +
           '<div class="m-mid"><div class="m-nm">' + E(x.name) + '</div><div class="m-sub">' + E(x.acno) + ' · ' + E(r.k === 'od' ? ('overdue' + (x.sub ? ', ' + x.sub : '')) : x.sub) + '</div></div>' +
-          '<div class="m-end"><div class="m-amt' + (r.k === 'od' ? ' red' : '') + '">' + R(x.amt) + '</div><span class="m-wa" data-a="remind" data-id="' + E(x.id) + '" data-k="' + r.k + '">WhatsApp</span></div></div>';
+          '<div class="m-end"><div class="m-amt' + (r.k !== 'du' ? ' red' : '') + '">' + R(x.amt) + '</div><span class="m-wa" data-a="remind" data-id="' + E(x.id) + '" data-k="' + (r.k === 'du' ? 'du' : 'od') + '">WhatsApp</span></div></div>';
       }).join('');
       return '<header class="m-top"><div class="m-title">' + greet() + '</div>' + syncChip() + '<span class="m-me" data-a="more">' + E(initials(me())) + '</span></header>' +
         '<div class="m-pad">' +
@@ -227,8 +234,11 @@
         '<div data-a="desk" data-s="defaults">' + ic('bell') + 'Notice</div>' +
         '<div data-a="tab" data-s="pay">' + ic('rcpt') + 'Receipt</div>' +
         '</div>' +
-        '<div class="m-sec">Needs attention today<a data-a="filter" data-f="over">See all</a></div>' +
+        '<div class="m-sec">Needs attention today<a data-a="collect">Collection list ›</a></div>' +
         '<div class="m-card m-list">' + (rows || '<div class="m-empty sm">Nothing overdue or due today. 👍</div>') + '</div>' +
+        '<div class="m-sec">Month by month</div><div class="m-card"><div class="m-seg m-seg2"><span data-a="graph" data-k="got" class="' + (ST.graph !== 'given' ? 'on' : '') + '">Collections</span><span data-a="graph" data-k="given" class="' + (ST.graph === 'given' ? 'on' : '') + '">New loans</span></div>' + LK.chart(LK.months(6), ST.graph === 'given' ? 'given' : 'got') + '</div>' +
+        (B.overdue.length ? '<div class="m-sec">Overdue by age</div><div class="m-card">' + LK.ages() + '</div>' : '') +
+        '<div class="m-sec">Latest activity</div><div class="m-card m-list">' + (auditAll().slice(-5).reverse().map(function (x) { return '<div class="m-li st"><div class="m-mid"><div class="m-nm sm">' + E(x.action) + '</div><div class="m-sub">' + E(x.detail || '') + '</div></div><span class="m-muted">' + E(new Date(x.ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })) + '</span></div>'; }).join('') || '<div class="m-empty sm">Nothing yet.</div>') + '</div>' +
         '</div>';
     }
 
@@ -253,7 +263,7 @@
       else if (f === 'due') list = list.filter(function (r) { return r.s.k === 'amb'; });
       else if (f === 'act') list = list.filter(function (r) { return r.s.k !== 'closed'; });
       else if (f === 'closed') list = list.filter(function (r) { return r.s.k === 'closed'; });
-      list.sort(function (a, b) { return (a.s.rank - b.s.rank) || (a.s.k === 'red' ? b.o - a.o : 0) || String(a.c.name).localeCompare(String(b.c.name)); });
+      list.sort(function (a, b) { return (a.s.rank - b.s.rank) || (a.s.k === 'red' ? b.o - a.o : 0) || byName(a.c, b.c); });
       if (!list.length) { host.innerHTML = '<div class="m-empty">' + (q ? 'No customer matches “' + E(ST.q) + '”.' : 'No customers here.') + '</div>'; return; }
       var shown = list.slice(0, ST.lim);
       host.innerHTML = shown.map(function (r) {
@@ -263,6 +273,28 @@
           '<div class="m-mid"><div class="m-nm">' + E(c.name) + '</div><div class="m-sub">' + E(ac) + ' · ' + c.loans.length + ' loan' + (c.loans.length === 1 ? '' : 's') + '</div></div>' +
           '<div class="m-end"><div class="m-amt' + (r.s.k === 'closed' ? ' mut' : '') + '">' + R(r.o) + '</div>' + pill(r.s.k, r.s.t) + '</div></div>';
       }).join('') + (list.length > shown.length ? '<button class="m-more" data-a="lim">Show ' + Math.min(80, list.length - shown.length) + ' more</button>' : '');
+    }
+
+    /* ---------- Collection list: who to collect from, with everything on the row ---------- */
+    function collectScreen() {
+      var B = buckets(), t = T(), seen = {}, pr = {};
+      (B.promised || []).forEach(function (x) { pr[x.id] = x.p; });
+      var it = function (x) { return { id: x.id, name: x.name, acno: x.acno, amt: Number(x.amt) || 0, sub: x.sub || '' }; };
+      var G = [['Promise missed', 'red', []], ['Promised today', 'amb', []], ['Overdue', 'red', []], ['Due today', 'amb', []], ['Next 7 days', 'grn', []], ['Promised for later', 'closed', []]];
+      var put = function (g, x) { if (seen[x.id]) return; seen[x.id] = 1; G[g][2].push(x); };
+      (B.promised || []).forEach(function (x) { var l = F(x.id), y = it(x); if (!(y.amt > 0) && l) y.amt = Math.min(Number(l.arrears) || emiOf(l), Number(l.outstanding) || 0); put(x.p.st === 'missed' ? 0 : (x.p.st === 'today' ? 1 : 5), y); });
+      B.overdue.forEach(function (x) { put(2, it(x)); });
+      B.soon.forEach(function (x) { var l = F(x.id); put(l && l.due === t ? 3 : 4, it(x)); });
+      var now = G.slice(0, 4).reduce(function (a, g) { return a.concat(g[2]); }, []), sum = now.reduce(function (a, x) { return a + x.amt; }, 0);
+      return '<header class="m-top">' + backBtn() + '<div class="m-title">Collection list</div></header><div class="m-pad">' +
+        '<div class="m-hero sm"><div class="k">To collect now</div><div class="v">' + R(sum) + '</div><div class="f"><span>' + now.length + ' loan' + (now.length === 1 ? '' : 's') + '</span></div></div>' +
+        (G.map(function (g) {
+          return g[2].length ? '<div class="m-sec">' + g[0] + '<span class="m-muted">' + g[2].length + '</span></div>' + g[2].map(function (x) {
+            var l = F(x.id) || {}, ph = String(l.phone || '').replace(/\D/g, ''), at = ' data-id="' + E(x.id) + '"';
+            return '<div class="m-card m-col"><div class="m-colh" data-a="loan"' + at + '>' + ava(x.name) + '<div class="m-mid"><div class="m-nm">' + E(x.name) + '</div><div class="m-sub">' + E(x.acno) + (x.sub ? ' · ' + E(x.sub) : '') + '</div>' + (l.addr ? '<div class="m-sub">' + E(l.addr) + '</div>' : '') + '</div><div class="m-amt m-' + g[1] + '-t">' + R(x.amt) + '</div></div>' +
+              '<div class="m-row4"><span data-a="call" data-p="' + E(ph) + '">Call</span><span class="wa" data-a="remind"' + at + ' data-k="' + (S(l) === 'Overdue' ? 'od' : 'du') + '">WhatsApp</span><span data-a="promise"' + at + '>' + (pr[x.id] ? 'Change' : 'Promise') + '</span><span class="gold" data-a="pay"' + at + '>Paid</span></div></div>';
+          }).join('') : '';
+        }).join('') || '<div class="m-card"><div class="m-empty">Nothing to collect in the next 7 days.</div></div>') + '</div>';
     }
 
     function custScreen(key) {
@@ -275,10 +307,10 @@
       var guars = []; ls.forEach(function (l) { if (l.gname) { var g = l.gname + (l.gphone ? ' · ' + l.gphone : ''); if (guars.indexOf(g) < 0) guars.push(g); } });
       var cards = ls.map(function (l) {
         var s = loanState(l), pg = progress(l), n = Math.round(Number(l.tenure) || 0), pc = paidCount(l);
-        var sub = l.interestOnly ? (pc + ' month' + (pc === 1 ? '' : 's') + ' interest paid') : (n > 0 ? (pc + ' of ' + n + ' EMIs paid') : (pg.pct + '% paid'));
+        var sub = S(l) === 'Closed' ? 'Fully repaid' : l.interestOnly ? (pc + ' month' + (pc === 1 ? '' : 's') + ' interest paid') : (n > 0 ? (pc + ' of ' + n + ' EMIs paid') : (pg.pct + '% paid'));
         return '<div class="m-lc" data-a="loan" data-id="' + E(l.id) + '"><div class="h"><div><div class="ac">' + E(l.acno || '—') + '</div><div class="ty">' + E(l.type || 'Loan') + (l.interestOnly ? ' · byaj' : '') + ' · disbursed ' + E(D(l.disb)) + '</div></div>' + pill(s.k, s.t) + '</div>' +
           '<div class="g"><div><span>' + (l.interestOnly ? 'Interest' : 'EMI') + '</span><b>' + R(emiOf(l)) + '</b></div><div><span>Principal</span><b>' + R(l.principal) + '</b></div><div><span>Left</span><b>' + R(l.outstanding) + '</b></div></div>' +
-          '<div class="m-pb"><span style="width:' + pg.pct + '%"></span></div><div class="pbt"><span>' + E(sub) + '</span>' + ic('chev') + '</div></div>';
+          '<div class="m-bx">' + LK.boxes(l) + '</div><div class="pbt"><span>' + E(sub) + '</span>' + ic('chev') + '</div></div>';
       }).join('');
       var ph = String(c.phone || '').replace(/\D/g, '');
       return '<div class="m-phead">' +
@@ -314,7 +346,7 @@
       var l = F(id);
       if (!l) return '<header class="m-top">' + backBtn() + '<div class="m-title">Loan</div></header><div class="m-empty">This loan is no longer in the book.</div>';
       var s = loanState(l), pg = progress(l), n = Math.round(Number(l.tenure) || 0), pc = paidCount(l), t = T(), closed = S(l) === 'Closed';
-      var e = emiOf(l), up = '';
+      var e = emiOf(l), up = '', pm = (typeof promiseOf === 'function') ? promiseOf(l) : null;
       if (!closed && l.due && e > 0 && typeof repAddMonths === 'function') {
         var left = Number(l.outstanding) || 0, rows = [];
         for (var k = 0; k < 3 && left > 0; k++) {
@@ -332,11 +364,12 @@
           '<span class="m-rc" data-a="receipt" data-id="' + E(l.id) + '" data-i="' + x.i + '">' + ic('rcpt') + '</span></div>';
       }).join('');
       var chg = (l.charges || []).reduce(function (a, x) { return a + (Number(x && x.amount) || 0); }, 0);
-      var subTop = l.interestOnly ? (pc + ' month' + (pc === 1 ? '' : 's') + ' of interest paid') : (n > 0 ? (pc + ' / ' + n) : '');
+      var subTop = closed ? 'Fully repaid' : l.interestOnly ? (pc + ' month' + (pc === 1 ? '' : 's') + ' of interest paid') : (n > 0 ? (pc + ' / ' + n) : '');
       return '<header class="m-top">' + backBtn() + '<div class="m-title sm">' + E(l.acno || 'Loan') + '</div>' + pill(s.k, s.t) + '</header>' +
         '<div class="m-pad">' +
         '<div class="m-card"><div class="m-cap">Outstanding · ' + E(l.name || '') + '</div><div class="m-big">' + R(l.outstanding) + '</div>' +
-        '<div class="m-pb"><span style="width:' + pg.pct + '%"></span></div><div class="pbt"><span>Paid ' + R(pg.paid) + ' of ' + R(pg.tot) + '</span><span>' + E(subTop) + '</span></div>' +
+        '<div class="m-bx">' + LK.boxes(l) + '</div><div class="pbt"><span>' + (l.interestOnly ? 'Principal returned ' : 'Paid ') + R(pg.paid) + ' of ' + R(pg.tot) + '</span><span>' + E(subTop) + '</span></div>' +
+        (pm ? '<div class="m-prom ' + pm.st + '" data-a="promise" data-id="' + E(l.id) + '">' + E(pm.text) + (pm.left > 0 ? ' · ' + R(pm.left) : '') + (pm.note ? '<small>' + E(pm.note) + '</small>' : '') + '</div>' : '') +
         (closed ? '' : '<button class="m-btn" data-a="pay" data-id="' + E(l.id) + '">' + ic('rupee') + 'Record payment</button>') +
         '<div class="m-row4"><span data-a="stmt" data-id="' + E(l.id) + '">Statement</span><span data-a="lastrcpt" data-id="' + E(l.id) + '">Receipt</span><span data-a="notice" data-id="' + E(l.id) + '">Notice</span><span data-a="lmore" data-id="' + E(l.id) + '">More ⋯</span></div></div>' +
         '<div class="m-card"><div class="m-kv">' +
@@ -344,7 +377,10 @@
         '<div><span>Tenure</span><b>' + (l.interestOnly ? 'Byaj (open)' : (n + ' months')) + '</b></div><div><span>' + (l.interestOnly ? 'Monthly interest' : 'EMI') + '</span><b>' + R(e) + '</b></div>' +
         '<div><span>Disbursed</span><b>' + E(D(l.disb) || '—') + '</b></div><div><span>Next due</span><b>' + E(closed ? '—' : (D(l.due) || '—')) + '</b></div>' +
         (S(l) === 'Overdue' ? '<div><span>Overdue now</span><b class="red">' + R(Math.min(Number(l.arrears) || 0, Number(l.outstanding) || 0)) + '</b></div>' : '') +
+        (S(l) === 'Overdue' ? '<div><span>Overdue for</span><b class="red">' + LK.lateDays(l) + ' days, ' + LK.risk(LK.lateDays(l))[0] + '</b></div>' : '') +
         (chg > 0 ? '<div><span>Charges added</span><b class="amb">' + R(chg) + '</b></div>' : '') +
+        '<div><span>Last EMI</span><b>' + E(l.interestOnly ? 'When repaid' : (D(loanLastDue(l)) || '—')) + '</b></div><div><span>Security</span><b>' + (l.secured ? 'Mortgaged' : 'Unsecured') + '</b></div>' +
+        '<div><span>Guarantor</span><b>' + E(l.gname || 'None') + '</b></div>' +
         '</div></div>' +
         (up ? '<div class="m-sec">Coming up<a data-a="sched" data-id="' + E(l.id) + '">Full schedule ›</a></div><div class="m-card m-list">' + up + '</div>' : '') +
         '<div class="m-sec">Payments<span class="m-muted">' + pays.length + '</span></div>' +
@@ -395,7 +431,8 @@
         it('desk', 'Loan documents', ' data-s="hpfile"') +
         it('desk', 'Proposal form', ' data-s="proposal"') +
         it('desk', 'Reports', ' data-s="reports"') +
-        it('desk', 'Administration', ' data-s="backup"') +
+        it('bookcheck', 'Loan book check') +
+        it('desk', 'Settings', ' data-s="backup"') +
         '</div><div class="m-row3"><span data-a="syncnow">Sync now</span><span data-a="theme">Dark / light</span><span data-a="lock">Lock</span></div>' +
         '<div class="m-foot">Shivam LMS · version ' + E('__APP_VERSION__') + ' · <a data-a="update">Check for update</a></div>');
     }
@@ -406,7 +443,7 @@
         it('edit', 'Edit loan') + it('sched', 'Repayment schedule') +
         (S(l) !== 'Closed' ? it('restr', 'Restructure / prepayment') : '') +
         (S(l) !== 'Closed' && !l.interestOnly ? it('fore', 'Foreclose (settle early)') : '') +
-        it('chg', 'Charges &amp; late fees') + it('noc', 'No dues certificate') +
+        it('promise', 'Promise to pay') + it('chg', 'Charges &amp; late fees') + it('noc', 'No dues certificate') +
         it('lfile', 'Loan file (booklet)') + it('welcome', 'Welcome letter') +
         '</div>');
     }
@@ -424,7 +461,7 @@
       q = String(q || '').toLowerCase().trim();
       var ls = L().filter(function (l) { return S(l) !== 'Closed'; });
       if (q) ls = ls.filter(function (l) { return ((l.name || '') + ' ' + (l.acno || '') + ' ' + (l.phone || '')).toLowerCase().indexOf(q) >= 0; });
-      ls.sort(function (a, b) { return (S(a) === 'Overdue' ? 0 : 1) - (S(b) === 'Overdue' ? 0 : 1) || String(a.name).localeCompare(String(b.name)); });
+      ls.sort(function (a, b) { return (S(a) === 'Overdue' ? 0 : 1) - (S(b) === 'Overdue' ? 0 : 1) || byName(a, b); });
       host.innerHTML = ls.slice(0, 40).map(function (l) {
         var s = loanState(l);
         return '<div class="m-li" data-a="paypick" data-id="' + E(l.id) + '">' + ava(l.name) + '<div class="m-mid"><div class="m-nm">' + E(l.name) + '</div><div class="m-sub">' + E(l.acno) + ' · ' + (l.interestOnly ? 'interest ' : 'EMI ') + R(emiOf(l)) + '</div></div>' + pill(s.k, s.t) + '</div>';
@@ -449,6 +486,7 @@
         '<div class="m-grid2"><div><div class="m-lbl">Date</div><input class="m-in" id="mPDate" type="date" value="' + T() + '"></div>' +
         '<div id="mPRefW"><div class="m-lbl" id="mPRefL">Reference</div><input class="m-in" id="mPRef" placeholder="optional"></div></div>' +
         '<div class="m-grid2" id="mPChq" style="display:none"><div><div class="m-lbl">Bank</div><input class="m-in" id="mPBank"></div><div><div class="m-lbl">Cheque status</div><select class="m-in" id="mPStat"><option>Cleared</option><option>Pending</option></select></div></div>' +
+        '<div class="m-lbl">After this payment</div><div class="m-aft" id="mPAft"></div>' +
         '<label class="m-tog"><span>Send receipt message on WhatsApp</span><input type="checkbox" id="mPWa"' + (wa ? ' checked' : '') + '><i></i></label>' +
         '<button class="m-btn gold" data-a="paysave">Save payment</button>');
       modeUI();
@@ -459,6 +497,14 @@
       if (w) w.style.visibility = m === 'Cash' ? 'hidden' : 'visible';
       if (lab) lab.textContent = m === 'Cheque' ? 'Cheque no.' : (m + ' ref. / UTR');
       if (cq) cq.style.display = m === 'Cheque' ? 'grid' : 'none';
+      aftUI();
+    }
+    /* worked out on a copy of the loan; nothing is saved until Save payment */
+    function aftUI() {
+      var h = document.getElementById('mPAft'), l = PM && F(PM.id); if (!h || !l) return;
+      var g = function (i) { return (document.getElementById(i) || {}).value || ''; }, p = { date: g('mPDate') || T(), amount: Number(g('mPAmt')) || 0, mode: PM.mode, status: PM.mode === 'Cheque' ? g('mPStat') : 'Cleared' };
+      if (PM.kind === 'int') { p.intOnly = true; p.type = 'Interest'; } else if (PM.kind === 'prin') p.kind = 'principal';
+      h.innerHTML = LK.afterHTML(l, p);
     }
     function setVal(id, v) { var el = document.getElementById(id); if (el) el.value = v; return el; }
     function setChk(id, v) { var el = document.getElementById(id); if (el) el.checked = !!v; }
@@ -526,6 +572,7 @@
       if (t.id === 'mQ') { ST.q = t.value; drawList(); }
       else if (t.id === 'mPQ') drawPick(t.value);
       else if (t.id === 'mPAmt') { Array.prototype.forEach.call(document.querySelectorAll('#mPKind span'), function (s) { if (Number(s.getAttribute('data-v')) !== Number(t.value)) s.classList.remove('on'); }); }
+      if (PM && /^mP(Amt|Date|Stat)$/.test(t.id)) aftUI();
     }
     function onClick(e) {
       var el = e.target.closest('[data-a]'); if (!el) return;
@@ -537,9 +584,13 @@
         case 'back': window.mobileBack(); break;
         case 'tab': ST.stack = []; enter(el.getAttribute('data-s')); break;
         case 'filter': ST.filter = el.getAttribute('data-f') || 'all'; if (cur().s === 'cust' && !cur().key) { render(false, 0); } else { ST.stack = []; enter('cust'); } break;
+        case 'graph': ST.graph = el.getAttribute('data-k'); render(false, window.scrollY); break;
         case 'lim': ST.lim += 80; drawList(); break;
         case 'cust': push({ s: 'cust', key: decodeURIComponent(el.getAttribute('data-k') || '') }); break;
         case 'loan': if (F(id)) push({ s: 'loan', id: id }); break;
+        case 'collect': push({ s: 'collect' }); break;
+        case 'promise': if (typeof promiseOpen === 'function') promiseOpen(id); break;
+        case 'bookcheck': ST.stack = []; exitTo('reports'); if (typeof setReportView === 'function') setReportView('check'); break;
         case 'remind': remind(id, el.getAttribute('data-k')); break;
         case 'call': if (el.getAttribute('data-p')) ext('tel:' + el.getAttribute('data-p')); else if (typeof toast === 'function') toast('No phone number on file'); break;
         case 'wa': if (el.getAttribute('data-p')) ext('https://wa.me/' + intl(el.getAttribute('data-p'))); else if (typeof toast === 'function') toast('No phone number on file'); break;
@@ -548,7 +599,7 @@
         case 'newloan': if (typeof openLoan === 'function') openLoan(); break;
         case 'pay': if (id) payForm(id); else payPicker(); break;
         case 'paypick': payForm(id); break;
-        case 'pkind': if (PM) { PM.kind = el.getAttribute('data-k'); Array.prototype.forEach.call(el.parentNode.children, function (s) { s.classList.toggle('on', s === el); }); var v = Number(el.getAttribute('data-v')) || 0; setVal('mPAmt', v > 0 ? String(v) : ''); } break;
+        case 'pkind': if (PM) { PM.kind = el.getAttribute('data-k'); Array.prototype.forEach.call(el.parentNode.children, function (s) { s.classList.toggle('on', s === el); }); var v = Number(el.getAttribute('data-v')) || 0; setVal('mPAmt', v > 0 ? String(v) : ''); } aftUI(); break;
         case 'pmode': if (PM) { PM.mode = el.getAttribute('data-m'); Array.prototype.forEach.call(el.parentNode.children, function (s) { s.classList.toggle('on', s === el); }); modeUI(); } break;
         case 'paysave': savePay(); break;
         case 'receipt': if (typeof printPayReceipt === 'function') printPayReceipt(id, Number(el.getAttribute('data-i'))); break;

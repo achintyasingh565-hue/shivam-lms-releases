@@ -71,9 +71,9 @@
     var sel=_$('bulk_loan');
     if(sel){
       var cur=sel.value;
-      var list=_loans().slice().sort(function(a,b){ return String(a.name||'').localeCompare(String(b.name||'')); });
+      var list=_loans().slice().sort(byName);
       sel.innerHTML='<option value="">— Select a borrower —</option>'+list.map(function(l){
-        return '<option value="'+l.id+'">'+(typeof esc==='function'?esc(l.name):l.name)+' ('+(typeof esc==='function'?esc(l.acno||''):(l.acno||''))+')</option>';
+        return '<option value="'+l.id+'">'+(typeof esc==='function'?esc(plainName(l.name)):plainName(l.name))+' ('+(typeof esc==='function'?esc(l.acno||''):(l.acno||''))+')</option>';
       }).join('');
       if(cur) sel.value=cur;
       // carry over the borrower chosen on the Record-a-Payment form, if any

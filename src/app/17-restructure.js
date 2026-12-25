@@ -33,6 +33,12 @@
   function rupee(n){ return '₹'+(Math.round(n)).toLocaleString('en-IN'); }
   var SCHED_MAX_ROWS=600; /* 50 years — hard cap so a tiny EMI on a big balance can't generate a million rows */
   function build(l){
+    /* byaj: interest month by month, not EMIs that pay the principal off */
+    var _by=(l && l.interestOnly && typeof byajSchedule==='function') ? byajSchedule(l) : null;
+    if(_by){
+      var _e=Object.assign({}, l); try{ recomputeLoan(_e); }catch(e){}
+      return { l:l, byaj:_by, rows:_by.rows, months:0, emi:_by.monthly, totalPayable:_by.principal, paidSum:_by.got, remaining:Math.max(0,Math.round(Number(_e.outstanding)||0)), charges:0, paidCount:0, capped:false, intCount:0, intIncome:_by.got };
+    }
     var emi=Number(l.emi)||0, tpay=Number(l.tpay)||0;
     // Processing/deductions don't reduce what's owed. After a restructure, the schedule runs forward
     // from the new baseline (baseOut over the remaining months) instead of re-deriving from old payments.
@@ -110,7 +116,17 @@
     }
     return {l:l, rows:rows, months:months, emi:emi, totalPayable:totalPayable, paidSum:paidSum, remaining:remaining, charges:_chgOwed, paidCount:paidCount, capped:capped, intCount:shift, intIncome:intIncome};
   }
+  function _byDate(iso){ return fmt(new Date(String(iso).slice(0,10)+'T00:00:00')); }
   function tableHTML(d, forPrint){
+    if(d.byaj){
+      var _r=function(v){ return '<td style="text-align:right;">'+v+'</td>'; };
+      return '<table class="sched"><thead><tr><th>#</th><th>Due date</th><th>Interest</th><th>Principal owed</th><th>Status</th></tr></thead><tbody>'
+        +d.byaj.rows.map(function(x){
+          if(x.prin) return '<tr><td>·</td><td>'+_byDate(x.due)+'</td>'+_r('—')+_r(rupee(x.left))+'<td style="color:#4338ca;font-weight:600;">Principal returned '+rupee(x.amt)+'</td></tr>';
+          var c=x.st==='Paid'?'#0b7a4b':(x.st==='Overdue'?'#b42318':(x.st==='Upcoming'?'#444':'#b26a00'));
+          return '<tr><td>'+x.k+'</td><td>'+_byDate(x.due)+'</td>'+_r(rupee(x.amt))+_r(rupee(x.left))+'<td style="color:'+c+';font-weight:600;">'+x.st+(x.st==='Part-paid'?(' ('+rupee(x.paid)+')'):'')+'</td></tr>';
+        }).join('')+'</tbody></table>';
+    }
     var r=d.rows.map(function(x){
       if(x.isInt){ return '<tr><td>·</td><td>'+x.due+'</td><td style="text-align:right;">'+rupee(x.emi)+'</td><td style="text-align:right;color:#9aa3b2;">—</td><td style="color:#4338ca;font-weight:600;">Interest paid</td></tr>'; }
       var color = x.cls==='pd'?'#0b7a4b':(x.cls==='pt'?'#b26a00':'#444');
@@ -119,6 +135,12 @@
     return '<table class="sched"><thead><tr><th>#</th><th>Due date</th><th>EMI</th><th>Balance</th><th>Status</th></tr></thead><tbody>'+r+'</tbody></table>';
   }
   function summaryHTML(d){
+    if(d.byaj){
+      var _l=function(k,v){ return '<div class="rs-row"><span>'+k+'</span><span style="font-weight:700;">'+v+'</span></div>'; };
+      return _l('Principal', rupee(d.byaj.principal))+(d.byaj.returned>0?_l('Principal returned', rupee(d.byaj.returned)):'')
+        +_l('Monthly interest', rupee(d.byaj.monthly)+' (on the principal still owed)')
+        +_l('Interest due to date', rupee(d.byaj.dueSum))+_l('Interest received', rupee(d.byaj.got))+_l('Outstanding', rupee(d.remaining));
+    }
     return '<div class="rs-row"><span>Total payable</span><span>'+rupee(d.totalPayable)+'</span></div>'+
            '<div class="rs-row"><span>Paid so far</span><span style="color:#0b7a4b;font-weight:700;">'+rupee(d.paidSum)+' ('+d.paidCount+' EMIs)</span></div>'+
            ((d.intCount>0)?'<div class="rs-row"><span>Interest-only months serviced</span><span style="color:#4338ca;font-weight:700;">'+d.intCount+' · '+rupee(d.intIncome)+'</span></div>':'')+
@@ -474,7 +496,7 @@
       if(_l && (!d.acno || String(_l.acno||'')===d.acno)){
         d.disb=_l.disb||''; d.emi=_l.interestOnly?0:Math.round(Number(_l.emi)||0); d.tenure=_l.interestOnly?0:Math.round(Number(_l.tenure)||0); d.loanId=_l.id;
         d.secured=!!_l.secured;
-        d.io=!!_l.interestOnly; d.mint=_l.interestOnly?Math.round((Number(_l.principal)||0)*(Number(_l.rate)||0)/100):0;
+        d.io=!!_l.interestOnly; d.mint=_l.interestOnly?((typeof monthlyInterestOf==='function')?monthlyInterestOf(_l):Math.round((Number(_l.principal)||0)*(Number(_l.rate)||0)/100)):0;   /* on the principal still owed */
       }
     }catch(e){}
     return d;
@@ -507,12 +529,13 @@
   function _dnSyncLangSegs(){ ['dnLangSeg','dnLangSegModal'].forEach(function(sid){ var seg=$(sid); if(seg){ [].forEach.call(seg.children, function(b){ b.classList.toggle('active', b.dataset.dnl===window._dnLang); }); } }); }
   window.setDnLang=function(val){ window._dnLang=(val==='hi')?'hi':'en'; _dnSyncLangSegs(); if(window._defData && $('defOverlay').classList.contains('show')) $('defBody').innerHTML=_dnPreview(window._defData); };
   window.openDefaultNotice=function(id){ defPickBorrower(id); defPreview(); };
+  window.dnLiveHTML=function(){ return defaultDocHTML(_dnFormData()); };   /* the notice as it will print, for the live view beside the form (computer) */
   window.renderDefaults=function(){
     // Refresh every record's arrears/outstanding/status against today before listing,
     // so the overdue table (and the figures loaded into a notice) are never stale.
     try{ (loans||[]).forEach(function(l){ recomputeLoan(l); }); }catch(e){}
     var pick=$('defPick');
-    if(pick){ var cur=pick.value; pick.innerHTML='<option value="">— Select a borrower —</option>'+(loans||[]).slice().sort(function(a,b){return (a.name||'').localeCompare(b.name||'');}).map(function(l){return '<option value="'+esc(l.id)+'">'+esc(l.name||'')+' ('+esc(l.acno||'')+')</option>';}).join(''); pick.value=cur; }
+    if(pick){ var cur=pick.value; pick.innerHTML='<option value="">— Select a borrower —</option>'+(loans||[]).slice().sort(byName).map(function(l){return '<option value="'+esc(l.id)+'">'+esc(plainName(l.name))+' ('+esc(l.acno||'')+')</option>';}).join(''); pick.value=cur; }
     var seg=$('defTypeSeg'); if(seg){ [].forEach.call(seg.children, function(b){ b.classList.toggle('active', b.dataset.dnt===window._dnType); }); }
     _dnSyncLangSegs();
     var tb=$('defBodyRows'); if(!tb) return;

@@ -178,3 +178,34 @@ create trigger expenses_touch before insert or update on public.expenses
 drop trigger if exists kv_touch on public.app_kv;
 create trigger kv_touch before insert or update on public.app_kv
   for each row execute function public.touch_updated_at();
+
+-- ===========================================================================
+-- KYC documents (v2.51.0). Files live in the PRIVATE storage bucket 'kyc-docs';
+-- one row per file here. Unlike the older tables (any signed-in login), these
+-- open only for logins listed in staff_access. After creating a new staff
+-- login in Authentication, allow it with:
+--   insert into public.staff_access(uid) select id from auth.users where email = 'their@email';
+-- ===========================================================================
+create table if not exists public.staff_access (uid uuid primary key, added_at timestamptz not null default now());
+alter table public.staff_access enable row level security;
+create or replace function public.is_staff() returns boolean language sql stable security definer set search_path = '' as $$ select exists (select 1 from public.staff_access where uid = (select auth.uid())) $$;
+revoke all on function public.is_staff() from public, anon;
+grant execute on function public.is_staff() to authenticated;
+create table if not exists public.kyc_docs (id text primary key, data jsonb not null, deleted boolean not null default false, updated_at timestamptz not null default now(), updated_by text);
+create index if not exists kyc_docs_updated_at_idx on public.kyc_docs(updated_at);
+alter table public.kyc_docs enable row level security;
+drop policy if exists kyc_docs_staff_all on public.kyc_docs;
+create policy kyc_docs_staff_all on public.kyc_docs for all to authenticated using ((select public.is_staff())) with check ((select public.is_staff()));
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values ('kyc-docs','kyc-docs',false,15728640,array['image/*','application/pdf']) on conflict (id) do nothing;
+drop policy if exists kyc_files_read on storage.objects;
+drop policy if exists kyc_files_add on storage.objects;
+drop policy if exists kyc_files_change on storage.objects;
+drop policy if exists kyc_files_remove on storage.objects;
+create policy kyc_files_read on storage.objects for select to authenticated using (bucket_id='kyc-docs' and (select public.is_staff()));
+create policy kyc_files_add on storage.objects for insert to authenticated with check (bucket_id='kyc-docs' and (select public.is_staff()));
+create policy kyc_files_change on storage.objects for update to authenticated using (bucket_id='kyc-docs' and (select public.is_staff())) with check (bucket_id='kyc-docs' and (select public.is_staff()));
+create policy kyc_files_remove on storage.objects for delete to authenticated using (bucket_id='kyc-docs' and (select public.is_staff()));
+-- times are set by the server, so a device with a wrong clock cannot hide a new file
+create or replace function public.touch_updated_at() returns trigger language plpgsql as $$ begin new.updated_at := now(); return new; end $$;
+drop trigger if exists kyc_docs_touch on public.kyc_docs;
+create trigger kyc_docs_touch before insert or update on public.kyc_docs for each row execute function public.touch_updated_at();

@@ -24,6 +24,17 @@
     try {
       document.querySelectorAll(SEL).forEach(function (pg) {
         if (!pg.offsetParent) { return; }  // hidden — measure it when it is shown
+        /* Computer look: the paper stands beside its form, so it is shown smaller.
+           The size goes on the COLUMN (screen-only rule in 11-navy.css), never on
+           the page itself: "one PDF" copies the page as it stands, and a zoom left
+           on it would shrink the file. */
+        var col = document.documentElement.classList.contains('nv') ? pg.closest('.preview-col') : null;
+        if (col) {
+          pg.style.zoom = ''; col.style.setProperty('--nvfit', '1');
+          var cs = getComputedStyle(col), room = col.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0), w = pg.offsetWidth;
+          if (room > 0 && w > room) col.style.setProperty('--nvfit', (room / w).toFixed(4));
+          return;
+        }
         pg.style.zoom = '';                // reset so we read the true A4 width
         var parent = pg.parentElement; if (!parent) return;
         var avail = parent.clientWidth, natural = pg.offsetWidth;

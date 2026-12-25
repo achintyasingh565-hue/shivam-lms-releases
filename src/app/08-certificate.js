@@ -82,7 +82,7 @@
     if(!l || !dec || dec.mode!=='day') return false;
     var as=(Array.isArray(l.emiAnchors)?l.emiAnchors:[]).filter(function(a){ return a && a.idx<dec.idx; });
     as.push({idx:dec.idx, date:dec.date});
-    l.emiAnchors=as; l.dueManual=false;
+    l.emiAnchors=as; l.dueManual=false; delete l.dueFor;
     return true;
   }
   /* Back to the disbursement day from the first unpaid instalment onward.
@@ -164,12 +164,69 @@
      payments are income and do NOT reduce the balance — only a payment tagged kind:'principal'
      (recorded via "Principal Returned") reduces it and, once it covers the principal, closes
      the loan. Arrears = interest that has fallen due but not been paid. */
+  /* Byaj interest follows the principal still owed.
+     Each month's interest is charged on the principal outstanding at the START
+     of that month, so a part of the principal returned lowers the interest from
+     the next instalment on. Before this the interest stayed at the original
+     principal for ever: a borrower who returned ₹1,50,000 of a ₹2,00,000 loan
+     was still billed ₹4,000 a month instead of ₹1,000, and showed Overdue after
+     paying the right ₹1,000. With no principal returned the result is exactly
+     the old figure (principal × rate every month). */
+  function _byajPrincipalBack(l){
+    return (Array.isArray(l.payments)?l.payments:[]).filter(function(p){ return p && typeof p==='object' && p.status==='Cleared' && p.kind==='principal'; })
+      .map(function(p){ return { d:String(p.date||''), a:Number(p.amount)||0 }; });
+  }
+  function byajMonthInterest(l, k, back){
+    var P=Math.max(0, Number(l.principal)||0), rate=Math.max(0, Number(l.rate)||0);
+    var anchor=l.baseDate||l.disb||'';
+    var start=(k<=1 || !anchor) ? anchor : repAddMonths(anchor, k-1);
+    var ret=(back||_byajPrincipalBack(l)).reduce(function(a,x){ return a+((!start || x.d<=start)?x.a:0); },0);
+    return Math.round(Math.max(0, P-ret)*rate/100);
+  }
+  /* total interest that has fallen due in the first `months` months */
+  function byajInterestDue(l, months){
+    var back=_byajPrincipalBack(l), sum=0, m=Math.min(600, Math.max(0, Math.floor(Number(months)||0)));
+    for(var k=1;k<=m;k++) sum+=byajMonthInterest(l, k, back);
+    return Math.round(sum);
+  }
+  /* whole months from the start of the loan to `iso` (the same count the ledger uses) */
+  function byajMonthsTo(l, iso){
+    var anchor=l.baseDate||l.disb, mo=0;
+    try{ if(anchor && iso){ var d0=new Date(anchor+'T00:00:00'), dn=new Date(iso+'T00:00:00'); mo=(dn.getFullYear()-d0.getFullYear())*12+(dn.getMonth()-d0.getMonth()); if(dn.getDate()<d0.getDate()) mo--; } }catch(e){ mo=0; }
+    return (isFinite(mo) && mo>0) ? mo : 0;
+  }
+  /* The byaj schedule: one row a month for the interest, plus a row for every
+     return of principal. Interest received is set against the oldest month
+     first, like the ledger. A byaj loan has no instalments, so treating the
+     interest as an EMI (as both schedules did) printed it as if it paid the
+     principal off. Returns null when there is nothing to schedule. */
+  function byajSchedule(l){
+    if(!l || !l.interestOnly || !(l.baseDate||l.disb)) return null;
+    var P=Math.max(0, Number(l.principal)||0), t=todayISO(), back=_byajPrincipalBack(l).sort(function(a,b){ return a.d.localeCompare(b.d); });
+    if(!(P>0) || !((Number(l.rate)||0)>0)) return null;
+    var got=(Array.isArray(l.payments)?l.payments:[]).filter(function(p){ return p && p.status==='Cleared' && p.kind!=='principal'; }).reduce(function(a,p){ return a+(Number(p.amount)||0); },0);
+    var ret=0, end=t; back.forEach(function(x){ var was=ret; ret+=x.a; if(was<P && ret>=P && x.d && x.d<t) end=x.d; });
+    var open=ret<P, due=byajMonthsTo(l, end), rows=[], pool=got, dueSum=0;
+    for(var k=1; k<=Math.min(600, due+(open?3:0)); k++){
+      var amt=byajMonthInterest(l, k, back), d=emiDueDate(l, k); if(!(amt>0) || !d) break;
+      var paid=Math.min(amt, pool); pool-=paid; if(k<=due) dueSum+=amt;
+      var st=(paid>=amt-0.5) ? 'Paid' : (k<=due ? (paid>0 ? 'Part-paid' : 'Overdue') : (paid>0 ? 'Part-paid' : 'Upcoming'));
+      if(st==='Overdue' && d===t) st='Due today';
+      rows.push({ k:k, due:d, amt:amt, paid:Math.round(paid), short:Math.max(0,Math.round(amt-paid)), st:st, late:k<=due });
+    }
+    var cum=0;
+    back.forEach(function(x){ cum+=x.a; rows.push({ prin:true, due:x.d, amt:x.a, paid:x.a, short:0, st:'Principal returned', left:Math.max(0,P-cum) }); });
+    rows.sort(function(a,b){ return String(a.due).localeCompare(String(b.due)) || ((a.prin?1:0)-(b.prin?1:0)); });
+    var left=P; rows.forEach(function(r){ if(r.prin) left=r.left; r.left=left; });
+    return { rows:rows, principal:P, returned:Math.min(P,ret), left:Math.max(0,P-ret), monthly:monthlyInterestOf(l), dueSum:Math.round(dueSum), got:Math.round(got), advance:Math.max(0,Math.round(pool)) };
+  }
+  window.byajSchedule=byajSchedule;
+  window.byajMonthInterest=byajMonthInterest; window.byajInterestDue=byajInterestDue; window.byajMonthsTo=byajMonthsTo;
   function _recomputeInterestOnly(l){
     var pays=(Array.isArray(l.payments)?l.payments:[]).filter(function(p){ return p && typeof p==='object'; });   // a null entry must not throw
     var P=Math.max(0, Number(l.principal)||0);
     var rate=Math.max(0, Number(l.rate)||0);
-    var monthlyInt=Math.round(P*rate/100);
-    l.emi=monthlyInt;                 // the "EMI" is the monthly interest
+    var monthlyInt=Math.round(P*rate/100);   // interest on the full principal (the contract figure)
     l.tpay=P;                         // what's ultimately owed = the principal
     l.tint=0;
     var clearedAll=pays.filter(function(p){return p.status==='Cleared';}).reduce(function(a,p){return a+(Number(p.amount)||0);},0);
@@ -196,7 +253,36 @@
     }
     try{ var anchor=l.baseDate||l.disb; if(anchor){ var d0=new Date(anchor+'T00:00:00'), dn=new Date(endIso+'T00:00:00'); monthsElapsed=(dn.getFullYear()-d0.getFullYear())*12+(dn.getMonth()-d0.getMonth()); if(dn.getDate()<d0.getDate()) monthsElapsed--; monthsElapsed=Math.max(0,monthsElapsed); } }catch(e){}
     if(!isFinite(monthsElapsed)) monthsElapsed=0;   // an unreadable start date must not turn the arrears into NaN
-    var intArr=Math.max(0, monthlyInt*monthsElapsed - interestPaid);   // interest due but unpaid
+    /* Each month's interest is on the principal owed at the START of that month
+       (self-contained on purpose: the ledger must not depend on helpers
+       defined elsewhere — see byajMonthInterest below for the same rule). */
+    var _anchor=l.baseDate||l.disb||'';
+    var _am=function(iso, n){
+      var y=+String(iso).slice(0,4), m=+String(iso).slice(5,7)-1+n, d=+String(iso).slice(8,10);
+      y+=Math.floor(m/12); m=((m%12)+12)%12;
+      var dim=new Date(y, m+1, 0).getDate(); if(d>dim) d=dim;
+      return y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    };
+    var _back=pays.filter(function(p){ return p.status==='Cleared' && p.kind==='principal'; }).map(function(p){ return { d:String(p.date||''), a:Number(p.amount)||0 }; });
+    var _mInt=function(k){
+      var st=(k<=1 || !_anchor) ? _anchor : _am(_anchor, k-1), ret=0;
+      for(var q=0;q<_back.length;q++){ if(!st || _back[q].d<=st) ret+=_back[q].a; }
+      return Math.round(Math.max(0, P-ret)*rate/100);
+    };
+    var intDue=0;
+    for(var _k=1; _k<=Math.min(600, monthsElapsed); _k++) intDue+=_mInt(_k);
+    var _left=Math.max(0, P - principalPaid);
+    /* the "EMI" is this month's interest — on the principal still owed */
+    l.emi=(_left>0) ? Math.round(_left*rate/100) : monthlyInt;
+    /* A Next Due Date typed by hand and still ahead: the one month it stands
+       for is not due yet (the same narrow rule the EMI ledger uses — an account
+       two or more months behind stays overdue). */
+    var _intDueNow=intDue;
+    if(l.dueManual && typeof l.due==='string' && l.due>t && monthsElapsed>=1){
+      var _lastM=_mInt(Math.min(600, monthsElapsed));
+      if(interestPaid+0.5 >= intDue-_lastM) _intDueNow=intDue-_lastM;
+    }
+    var intArr=Math.max(0, _intDueNow - interestPaid);   // interest due but unpaid
     /* A charge the borrower has PAID.
        On a byaj loan only a payment tagged as principal ever came off the
        balance, and charges were added in full for ever — so there was no way
@@ -206,7 +292,7 @@
        Principal is still untouched by ordinary receipts. But those receipts
        service the interest due to date FIRST, and whatever has been received
        beyond that interest has gone against the charges. */
-    var _surplus=Math.max(0, interestPaid - monthlyInt*monthsElapsed);
+    var _surplus=Math.max(0, interestPaid - intDue);
     var _feesDue=Math.max(0, fees - _surplus);
     l.outstanding=Math.max(0, P - principalPaid + _feesDue);
     if(P>0 && principalPaid>=P){
@@ -226,9 +312,22 @@
     }
     else {
       l.arrears=Math.round(intArr + _feesDue);
-      if(!l.dueManual && (l.baseDate||l.disb) && monthlyInt>0){
-        var nextIdx=Math.min(600, Math.floor(interestPaid/monthlyInt)+1);
-        var nd=emiDueDate(l, nextIdx); if(nd) l.due=nd;
+      if((l.baseDate||l.disb) && monthlyInt>0){
+        /* the first month whose interest is not yet fully covered */
+        var nextIdx=600, _cum=0;
+        for(var _j=1; _j<=600; _j++){ var _a=_mInt(_j); _cum+=_a; if(_cum > interestPaid+0.5 || _a<=0){ nextIdx=_j; break; } }
+        var nd=emiDueDate(l, nextIdx);
+        if(nd){
+          /* A typed date stands for ONE month. It used to be frozen for ever on
+             a byaj loan: after that month was paid the loan still said "due
+             25-12", and Reminders kept listing the customer. */
+          if(l.dueManual){
+            if(!(Number(l.dueFor)>0)) l.dueFor=nextIdx;      // the month this typed date stands for
+            if(typeof l.due!=='string' || !l.due || nextIdx>l.dueFor || (nd>l.due &&
+               (l.due<t || (l.due===t && pays.some(function(p){ return p.status==='Cleared' && p.kind!=='principal' && String(p.date||'').slice(0,10)===t; }))))) l.dueManual=false;
+          }
+          if(!l.dueManual){ l.due=nd; delete l.dueFor; }
+        }
       }
       l.status=(intArr>0)?'Overdue':'Active';
     }
@@ -333,8 +432,16 @@
              been paid. Once the typed date has passed AND the next unpaid
              instalment falls after it, the typed date has done its job and
              the schedule takes over again. */
-          if(l.dueManual && typeof l.due==='string' && l.due && l.due<t && nd>l.due) l.dueManual=false;
-          if(!l.dueManual) l.due=nd;
+          /* `dueFor` remembers WHICH instalment the typed date stands for, so
+             paying that instalment releases it at once — early, on the day or
+             late — instead of waiting for the typed date to go by. */
+          if(l.dueManual){
+            var _pos=nextIdx+_shift;
+            if(!(Number(l.dueFor)>0)) l.dueFor=_pos;
+            if(typeof l.due!=='string' || !l.due || _pos>l.dueFor || (nd>l.due &&
+               (l.due<t || (l.due===t && pays.some(function(p){ return p.status==='Cleared' && String(p.date||'').slice(0,10)===t; }))))) l.dueManual=false;
+          }
+          if(!l.dueManual){ l.due=nd; delete l.dueFor; }
         }
       }
       // Status is driven by overdue EMIs only, so an unpaid fee on an otherwise-current
@@ -497,7 +604,7 @@
     logAudit('Test Data Loaded', add.length+' sample borrowers added');
     if(typeof renderLoans==='function') renderLoans();
     if(typeof renderDash==='function') renderDash();
-    toast(add.length+' test customers added — open Loan Records to explore. Remove them any time from Administration.');
+    toast(add.length+' test customers added — open Customers to explore. Remove them any time from Settings.');
   }
   function removeTestData(){
     if(typeof currentUser!=='undefined' && currentUser && currentUser.role!=='admin'){ toast('Only an administrator can remove test data'); return; }
@@ -517,9 +624,9 @@
     const sel=$('payb_loan'); if(!sel) return; const cur=sel.value;
     // Borrowers are listed A\u2192Z; an optional search box filters the list as you type.
     var q=(($('payb_search')||{}).value||'').trim().toLowerCase();
-    var list=loans.slice().sort(function(a,b){ return (a.name||'').localeCompare(b.name||'')||(a.acno||'').localeCompare(b.acno||''); });
+    var list=loans.slice().sort(byName);
     if(q) list=list.filter(function(l){ return ((l.name||'')+' '+(l.acno||'')).toLowerCase().indexOf(q)>=0; });
-    sel.innerHTML='<option value="">\u2014 Select a borrower \u2014</option>'+list.map(l=>`<option value="${l.id}">${esc(l.name)} (${esc(l.acno)}) \u2014 bal ${inr(l.outstanding)}</option>`).join('');
+    sel.innerHTML='<option value="">\u2014 Select a borrower \u2014</option>'+list.map(l=>`<option value="${l.id}">${esc(plainName(l.name))} (${esc(l.acno)}) \u2014 bal ${inr(l.outstanding)}</option>`).join('');
     // keep the current pick if it still matches the filter; if the search narrows to a
     // single borrower, select them automatically so recording is one step.
     if(cur && list.some(function(l){return l.id===cur;})) sel.value=cur;
@@ -527,7 +634,7 @@
   }
   window.filterPayLoans=function(){ refreshPayLoanDropdown(); };
   /* One month's interest for a flat loan = total interest ÷ tenure (e.g. ₹2,88,000 ÷ 48 = ₹6,000). */
-  function monthlyInterestOf(l){ if(!l) return 0; var n=Math.max(1, Math.round(Number(l.tenure)||0)); var I=Number(l.tint); if(!(I>0)) I=Math.max(0,(Number(l.tpay)||0)-(Number(l.principal)||0)); return Math.round(I/n); }
+  function monthlyInterestOf(l){ if(!l) return 0; if(l.interestOnly){ var _e=Math.round(Number(l.emi)||0); return _e>0?_e:Math.round(Math.max(0,Number(l.principal)||0)*Math.max(0,Number(l.rate)||0)/100); }   /* byaj: this month's interest, on the principal still owed */ var n=Math.max(1, Math.round(Number(l.tenure)||0)); var I=Number(l.tint); if(!(I>0)) I=Math.max(0,(Number(l.tpay)||0)-(Number(l.principal)||0)); return Math.round(I/n); }
   window.monthlyInterestOf=monthlyInterestOf;
   window.payIntOnlyToggle=function(){
     var on=$('payb_intonly')&&$('payb_intonly').checked;
@@ -722,7 +829,7 @@
     try{ logAudit('Receipt Printed', (l.name||'')+' \u2014 '+inr(Number(l.payments[idx].amount)||0)); }catch(_){}
   }
   function renderPayTab(){ refreshPayLoanDropdown(); if($('payb_date')&&!$('payb_date').value)$('payb_date').value=todayISO(); refreshChargeUI(); payTabModeUI(); renderPayReg(); }
-  function refreshChargeUI(){ var sel=$('chg_loan'); if(sel){ var cur=sel.value; sel.innerHTML='<option value="">\u2014 Select a borrower \u2014</option>'+loans.map(function(l){return '<option value="'+l.id+'">'+esc(l.name)+' ('+esc(l.acno)+')</option>';}).join(''); sel.value=cur; } if($('chg_date')&&!$('chg_date').value)$('chg_date').value=todayISO(); if($('lateFeeRate')) $('lateFeeRate').value=getLateFeeRate(); if($('lateGraceDays')) $('lateGraceDays').value=getLateGraceDays(); if($('ovdIntRate')){ var _mi=getManualOvdInt(); $('ovdIntRate').value=_mi>0?_mi:''; } if($('ovdFromDate')) $('ovdFromDate').value=getOvdFrom(); renderChargeList(); try{ chgUpdateHint(); }catch(e){} }
+  function refreshChargeUI(){ var sel=$('chg_loan'); if(sel){ var cur=sel.value; sel.innerHTML='<option value="">\u2014 Select a borrower \u2014</option>'+loans.slice().sort(byName).map(function(l){return '<option value="'+l.id+'">'+esc(plainName(l.name))+' ('+esc(l.acno)+')</option>';}).join(''); sel.value=cur; } if($('chg_date')&&!$('chg_date').value)$('chg_date').value=todayISO(); if($('lateFeeRate')) $('lateFeeRate').value=getLateFeeRate(); if($('lateGraceDays')) $('lateGraceDays').value=getLateGraceDays(); if($('ovdIntRate')){ var _mi=getManualOvdInt(); $('ovdIntRate').value=_mi>0?_mi:''; } if($('ovdFromDate')) $('ovdFromDate').value=getOvdFrom(); renderChargeList(); try{ chgUpdateHint(); }catch(e){} }
   /* ---- Late-fee rate (₹ per overdue month) — persistent, default ₹500 ---- */
   function getLateFeeRate(){ try{ var raw=localStorage.getItem('shivam_latefee_v1'); if(raw==null||raw==='') return 500; var v=Number(raw); return (!isNaN(v) && v>=0)?v:500; }catch(e){ return 500; } }
   window.getLateFeeRate=getLateFeeRate;
@@ -1068,6 +1175,7 @@
      EMI; falls back to principal × monthly rate when the total interest isn't stored. */
   function overdueMonthlyInterest(l){
     if(!l) return 0;
+    if(l.interestOnly && typeof monthlyInterestOf==='function') return monthlyInterestOf(l);   /* byaj: on the principal still owed */
     var tint=Number(l.tint)||0, ten=Math.max(1,Math.round(Number(l.tenure)||0));
     if(tint>0 && ten>0) return Math.round(tint/ten);
     var P=Number(l.principal)||0, rate=Number(l.rate)||0;
@@ -1325,7 +1433,7 @@
   window.chgTypeChange=chgTypeChange; window.recordCharge=recordCharge;
   function refreshLoanDropdown(){
     const sel=$('loadLoan'); const cur=sel.value;
-    sel.innerHTML='<option value="">— Select a borrower —</option>'+loans.map(l=>`<option value="${l.id}">${esc(l.name)} (${esc(l.acno)})</option>`).join('');
+    sel.innerHTML='<option value="">— Select a borrower —</option>'+loans.slice().sort(byName).map(l=>`<option value="${l.id}">${esc(plainName(l.name))} (${esc(l.acno)})</option>`).join('');
     sel.value=cur;
   }
   function loadFromLoan(){

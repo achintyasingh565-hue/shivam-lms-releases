@@ -418,7 +418,7 @@
     /* Staff and managers cannot recover on their own — they must ask the Administrator. */
     if(who && who.role!=='admin'){
       el.innerHTML='<b>Ask your Administrator</b>'
-        +'<p style="margin:6px 0 0;font-size:12.5px;line-height:1.55;color:var(--muted);">For security, only the Administrator can reset a password. Please ask them to set a new one for you in <b>Administration \u2192 App Lock &amp; Security</b>.</p>'
+        +'<p style="margin:6px 0 0;font-size:12.5px;line-height:1.55;color:var(--muted);">For security, only the Administrator can reset a password. Please ask them to set a new one for you in <b>Settings \u2192 Security &amp; Team</b>.</p>'
         +'<p style="margin:8px 0 0;font-size:11.5px;color:var(--muted);">If <b>you</b> are the Administrator, type your own username above and click \u201cForgot password?\u201d again.</p>';
       el.style.display='block'; return;
     }
@@ -438,7 +438,7 @@
         + '<span style="font-size:12px;color:var(--muted);">Lost that too? You can still reset the app lock below.</span>';
     } else {
       h += '<b>No recovery password is set on this computer.</b>'
-        + '<p style="margin:6px 0 0;font-size:12px;color:var(--muted);line-height:1.5;">Once you are back in, set one in <b>Administration \u2192 App Lock &amp; Security</b> so this never traps you again.</p>';
+        + '<p style="margin:6px 0 0;font-size:12px;color:var(--muted);line-height:1.5;">Once you are back in, set one in <b>Settings \u2192 Security &amp; Team</b> so this never traps you again.</p>';
     }
     h += '<div style="margin-top:10px;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:rgba(37,99,235,.05);">'
       + '<b>Reset the app lock</b>'

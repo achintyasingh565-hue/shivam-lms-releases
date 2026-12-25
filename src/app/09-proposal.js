@@ -1,7 +1,7 @@
   /* ---------- proposal form ---------- */
   function refreshPropDropdown(){
     const sel=$('loadProp'); const cur=sel.value;
-    sel.innerHTML='<option value="">— Select a borrower —</option>'+loans.map(l=>`<option value="${l.id}">${esc(l.name)} (${esc(l.acno)})</option>`).join('');
+    sel.innerHTML='<option value="">— Select a borrower —</option>'+loans.slice().sort(byName).map(l=>`<option value="${l.id}">${esc(plainName(l.name))} (${esc(l.acno)})</option>`).join('');
     sel.value=cur;
   }
   function setText(id,v){ const e=$(id); if(e) e.textContent=v; }

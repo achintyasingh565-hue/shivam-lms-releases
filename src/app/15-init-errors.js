@@ -14,7 +14,7 @@
       logAudit('App Error', (where?where+': ':'')+String(msg).slice(0,300));
       /* rolling diagnostic log (last 50) with stack traces, for support */
       try{ var lg=JSON.parse(localStorage.getItem('shivam_errlog_v1')||'[]'); if(!Array.isArray(lg)) lg=[]; lg.push({at:Date.now(), where:where||'', msg:String(msg).slice(0,300), stack:String(stack||'').slice(0,700)}); localStorage.setItem('shivam_errlog_v1', JSON.stringify(lg.slice(-50))); }catch(_){}
-      if(window._errCount<=2) toast('\u26a0 Something went wrong \u2014 recorded in Administration \u203a Diagnostics (and the Audit Log).', 6000);
+      if(window._errCount<=2) toast('\u26a0 Something went wrong \u2014 recorded in Settings \u203a Maintenance \u203a Diagnostics (and the Audit Log).', 6000);
     }catch(_){}
   }
   window.errorLog=function(){ try{ return JSON.parse(localStorage.getItem('shivam_errlog_v1')||'[]'); }catch(e){ return []; } };
@@ -34,7 +34,7 @@
   let _abkTimer=null;
   function renderSafetyNudge(){ const el=$('safetyNudge'); if(!el) return; if(!currentUser||currentUser.role!=='admin'){ el.style.display='none'; return; }
     const msgs=[]; let rec=null; try{ rec=JSON.parse(localStorage.getItem('shivam_recovery_v1')||'null'); }catch(e){}
-    if(!rec||!rec.hash) msgs.push('No password <b>recovery code</b> is set \u2014 generate one in Administration \u2192 Team Members so a forgotten password never locks you out.');
+    if(!rec||!rec.hash) msgs.push('No password <b>recovery code</b> is set \u2014 generate one in Settings \u2192 Security &amp; Team so a forgotten password never locks you out.');
     const c=loadABK(); const badPh=(loans||[]).filter(l=>{ const d=String(l.phone||'').replace(/\D/g,''); return d && !((d.length===10 && /^[6-9]/.test(d)) || (d.length===12 && d.slice(0,2)==='91' && /^[6-9]/.test(d[2]))); }); if(badPh.length) msgs.push(badPh.length+' loan record(s) have an <b>invalid phone number</b> (e.g. '+esc(badPh[0].name||badPh[0].acno||'')+') \u2014 WhatsApp cannot deliver to them. Edit the record(s) to fix.'); const stale=!c.lastAt || (Date.now()-c.lastAt > 3*86400000);
     const badDue=(loans||[]).filter(l=>l && l.due && l.disb && l.due < l.disb); if(badDue.length) msgs.push(badDue.length+' loan record(s) have a <b>Next Due Date before the disbursement date</b> (e.g. '+esc(badDue[0].name||badDue[0].acno||'')+') \u2014 open the record and click \u201c\u21bb use schedule\u201d next to the due date to fix it.');
     if(window.isAndroidApp && window.isAndroidApp()){ /* phone app: no backup folder — the cloud keeps the daily copies */ }
@@ -132,7 +132,7 @@
     if(fb){ fb.classList.toggle('btn-primary', isDesktop && !c.folder); fb.classList.toggle('btn-ghost', !(isDesktop && !c.folder)); }
   }
   function autoBackupBoot(){ const c=loadABK(); if(c.enabled===undefined){ c.enabled=true; c.freqDays=1; saveABK(c); } renderBackupStatus(); checkAutoBackup(false);
-    try{ if(window.electronAPI && window.electronAPI.writeBackup && !c.folder && !window._bkNudged){ window._bkNudged=true; setTimeout(function(){ toast('\u26a0 Automatic backups are not set up yet \u2014 choose a backup folder in Administration \u2192 Backup & Data.', 6000); }, 3000); } }catch(_){}
+    try{ if(window.electronAPI && window.electronAPI.writeBackup && !c.folder && !window._bkNudged){ window._bkNudged=true; setTimeout(function(){ toast('\u26a0 Automatic backups are not set up yet \u2014 choose a backup folder in Settings \u2192 Backup & Data.', 6000); }, 3000); } }catch(_){}
   }
   /* Accounts must be decrypted from the keychain BEFORE the lock screen decides whether
      an account exists - otherwise it would offer 'first-time setup' and lock you out. */
@@ -161,12 +161,12 @@
       var detail=clean(e && (e.message||(e.error&&e.error.message)))+shortWhere(e&&e.filename, e&&e.lineno);
       record(shortWhere(e&&e.filename, e&&e.lineno).replace(/^ \[|\]$/g,'') || 'window',
              clean(e && (e.message||(e.error&&e.error.message))), e&&e.error&&e.error.stack);
-      notify('\u26a0 Something went wrong: '+detail+'\nIt has been recorded in Administration \u203a Diagnostics. Your saved data is safe.');
+      notify('\u26a0 Something went wrong: '+detail+'\nIt has been recorded in Settings \u203a Maintenance \u203a Diagnostics. Your saved data is safe.');
     });
     window.addEventListener('unhandledrejection', function(e){
       var r=e&&e.reason; var detail=clean(r&&(r.message||r));
       record('async', detail, r&&r.stack);
-      notify('\u26a0 An action could not be completed: '+detail+'\nIt has been recorded in Administration \u203a Diagnostics. Your saved data is safe.');
+      notify('\u26a0 An action could not be completed: '+detail+'\nIt has been recorded in Settings \u203a Maintenance \u203a Diagnostics. Your saved data is safe.');
     });
   })();
   window.addEventListener('afterprint',()=>{ if(window._docTitleBak!=null){ document.title=window._docTitleBak; window._docTitleBak=null; } document.body.classList.remove('printing-cert','printing-proposal','printing-hp','printing-hp-all','printing-fullfile','printing-report'); const ff=$('fullFilePrint'); if(ff) ff.innerHTML=''; const rp=$('reportPrint'); if(rp) rp.innerHTML=''; });

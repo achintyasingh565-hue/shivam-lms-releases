@@ -5,6 +5,8 @@
  * src/app/14-pwa-backup.js exactly, and applyTheme() re-applies it later
  * (idempotent), so there is a single source of truth for the theme. */
 (function () {
+  /* html.nv = the Navy look (11-navy.css, 53-desktop-look.js): computers only, never the phone app */
+  try { var c = window.Capacitor; if (!(c && c.getPlatform && c.getPlatform() === 'android')) document.documentElement.classList.add('nv'); } catch (e) {}
   try {
     var t = localStorage.getItem('shivam_theme');
     if (t !== 'dark' && t !== 'light') {

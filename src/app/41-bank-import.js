@@ -362,10 +362,10 @@
     }
     function _loanOpts(sel, ids) {
       var list = (loans || []).filter(function (l) { return l && !l._test && (!ids || ids.indexOf(l.id) >= 0 || !/closed|settled|foreclosed/i.test(String(l.status || ''))); })
-        .slice().sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || '')); });
+        .slice().sort(byName);
       if (ids && ids.length) list.sort(function (a, b) { return (ids.indexOf(a.id) < 0) - (ids.indexOf(b.id) < 0); });
       return '<option value="">' + (sel ? 'Choose borrower…' : 'Assign to borrower…') + '</option><option value="__not">Not a loan payment</option>'
-        + list.map(function (l) { return '<option value="' + _e(l.id) + '"' + (l.id === sel ? ' selected' : '') + '>' + _e(l.name) + ' · ' + _e(l.acno || '') + ' · EMI ' + _rs(l.emi) + '</option>'; }).join('');
+        + list.map(function (l) { return '<option value="' + _e(l.id) + '"' + (l.id === sel ? ' selected' : '') + '>' + _e(plainName(l.name)) + ' · ' + _e(l.acno || '') + ' · EMI ' + _rs(l.emi) + '</option>'; }).join('');
     }
     window.openBankImport = function () {
       _css(); _st = { files: [], rows: [] };

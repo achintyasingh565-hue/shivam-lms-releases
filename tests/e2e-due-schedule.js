@@ -88,7 +88,9 @@ const { chromium } = require('playwright');
     out.T2 = {
       savedDue: bad && bad.due, savedDisb: bad && bad.disb, dueManual: bad && !!bad.dueManual,
       warned: /before the disbursement/i.test(toastMsg),
-      PASS: !!bad && bad.due === '2025-01-01' && bad.dueManual === true && /before the disbursement/i.test(toastMsg)
+      told: /from the schedule/i.test(toastMsg),
+      /* a typed date that has already passed goes back to the schedule, and the owner is told */
+      PASS: !!bad && bad.due === '2026-05-01' && bad.dueManual === false && /from the schedule/i.test(toastMsg)
     };
 
     // ---------- T4b (Fix 4): bounce fees appear in the form OUTSTANDING preview ----------

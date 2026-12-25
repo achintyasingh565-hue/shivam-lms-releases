@@ -31,7 +31,7 @@
     function N(plugin, method, opts) { return CAP.nativePromise(plugin, method, opts || {}); }
     function T(msg, ms) { try { if (typeof toast === 'function') toast(msg, ms); } catch (e) {} }
     function $id(id) { return document.getElementById(id); }
-    try { document.documentElement.classList.add('is-android'); } catch (e) {}
+    try { document.documentElement.classList.add('is-android'); document.documentElement.classList.remove('nv'); } catch (e) {}
     try { var ib = $id('installBtn'); if (ib) ib.style.display = 'none'; } catch (e) {}
 
     /* ---------------- printing ---------------- */

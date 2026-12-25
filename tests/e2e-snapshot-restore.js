@@ -61,6 +61,7 @@ const path = require('path');
         tpay: 124000, emi: 10333, disb: '2025-06-01', payments: [{ date: '2025-07-01', amount: 10333, status: 'Cleared', mode: 'Cash' }], status: 'Active' },
       { id: 'S2', name: 'Suresh', acno: 'A-2', principal: 50000, rate: 2, tenure: 10, tint: 10000,
         tpay: 60000, emi: 6000, disb: '2025-06-05', payments: [], status: 'Active' });
+    loans.forEach((l) => { l.charges = []; });   // the app fills a missing charges list on load
     try { recomputeAll(); } catch (_) {}
     save();
     return JSON.stringify(loans);

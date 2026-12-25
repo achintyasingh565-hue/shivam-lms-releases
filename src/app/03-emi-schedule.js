@@ -1,7 +1,7 @@
   /* ---------------- EMI SCHEDULE ---------------- */
   function repSchedule(){
-    var opts=loans.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''))
-      .map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+' &mdash; '+esc(l.acno||'')+'</option>').join('');
+    var opts=loans.slice().sort(byName)
+      .map(l=>'<option value="'+esc(l.id)+'">'+esc(plainName(l.name))+' &mdash; '+esc(l.acno||'')+'</option>').join('');
     $('repBody').innerHTML =
       '<div class="panel"><div class="panel-head"><div class="t"><h3>EMI Schedule</h3>'
       +'<p>Month-by-month installment plan for one loan &mdash; due date, EMI, running balance and payment status.</p></div>'
@@ -15,7 +15,9 @@
   }
   function repScheduleLoan(){ var id=($('scLoan')||{}).value; if(!id) return null; return loans.find(l=>String(l.id)===String(id))||null; }
   function repScheduleData(l){
-    var n=Math.max(0,Math.round(Number(l.tenure)||0));
+    /* a byaj loan has no instalments, even when a tenure was typed on it —
+       with one, the principal returned was shown as future EMIs "paid" */
+    var n=(l && l.interestOnly) ? 0 : Math.max(0,Math.round(Number(l.tenure)||0));
     var emi=Math.round(Number(l.emi)||0);
     var paidBase=Number(l.paidBase)||0;
     var total=(l.baseOut!=null)?Math.max(0,Number(l.baseOut)):(Number(l.tpay)>0?Number(l.tpay):emi*n); // true amount payable (forward of any restructure)
@@ -289,16 +291,19 @@
        (paid, partial, deferred, interest-serviced, post-tenure accrual) are
        left alone: their balance is history, not a forecast. */
     (function(){
-      var run = null;
+      /* Each forecast is the row's real balance less everything still owed on
+         the instalments up to it. Carrying the previous forecast forward
+         instead missed money received on a later row, so after a part-payment
+         the last instalment did not come down to what is really left. */
+      var owedSoFar = 0;
       for(var pi=0; pi<rows.length; pi++){
         var r=rows[pi];
         if(r.isInt || r.missed || r.accrual || r.ext) continue;   // not a forecastable instalment
         if(!r.i) continue;                                        // unnumbered marker rows
         var owed = (r.dueAmt==null) ? 0 : (Number(r.dueAmt)||0);
-        if(owed<=0.5){ run = null; continue; }                    // settled: forecast restarts after it
-        if(run===null) run = Number(r.bal)||0;                    // start from the last real balance
-        run = Math.max(0, Math.round(run - owed));
-        r.projBal = run;
+        if(owed<=0.5) continue;                                   // settled: its balance is history
+        owedSoFar += owed;
+        r.projBal = Math.max(0, Math.round((Number(r.bal)||0) - owedSoFar));
         r.projected = true;
       }
     })();
@@ -410,12 +415,12 @@
           if(_b.getDate()<_a.getDate()) _mo--;
           _mo=Math.max(0,_mo);
         }
-        var _mInt=Math.round(Math.max(0,Number(l.principal)||0)*Math.max(0,Number(l.rate)||0)/100);
         out.elapsed=_mo;
         out.charges=Math.round((l.charges||[])
           .filter(function(c){ return c && (!c.date || String(c.date)<=t); })
           .reduce(function(a,c){ return a+(Number(c.amount)||0); },0));
-        out.emiExpected=Math.round(_mInt*_mo);
+        /* interest on the principal still owed each month (part-returned principal lowers it) */
+        out.emiExpected=(typeof byajInterestDue==='function') ? byajInterestDue(l, _mo) : Math.round(Math.max(0,Number(l.principal)||0)*Math.max(0,Number(l.rate)||0)/100*_mo);
         out.expected=out.emiExpected+out.charges;
         /* Only kind:'principal' repays principal on a byaj loan; everything
            else services interest, which is what is being measured here. */
@@ -543,9 +548,31 @@
       + '</div>';
     return '<div style="'+C.wrap+'"><div style="'+C.h+'">How to read this schedule</div>'+body+sum+'</div>';
   }
+  /* ---- Byaj loans: interest month by month (shared by screen, CSV, print) ---- */
+  function _byajSchedMeta(l, B){
+    return [['Principal',inr(B.principal)]].concat(B.returned>0?[['Principal returned',inr(B.returned)]]:[],
+      [['Monthly interest now',inr(B.monthly)],['Interest due to date',inr(B.dueSum)],['Interest received',inr(B.got)],['Outstanding',inr(Number(l.outstanding)||0)]]);
+  }
+  function _byajSchedRow(r, td){
+    var st=r.prin ? ('Principal returned — '+inr(r.amt)) : (r.st+(r.short>0 && r.late ? (' — '+inr(r.short)+' due') : ''));
+    var c=r.prin?'#4338ca':(r.st==='Paid'?'#0b7a4b':(r.st==='Overdue'?'#b42318':(r.st==='Upcoming'?'inherit':'#b26a00')));
+    return '<tr><td>'+(r.prin?'&middot;':r.k)+'</td><td>'+fmtDate(r.due)+'</td><td class="'+td+'">'+(r.prin?'&mdash;':inr(r.amt))+'</td><td class="'+td+'">'+(r.prin||!(r.paid>0)?'&mdash;':inr(r.paid))+'</td><td class="'+td+'">'+inr(r.left)+'</td><td style="color:'+c+';font-weight:600;">'+st+'</td></tr>';
+  }
+  function _byajSchedTable(B, td, cls){
+    return '<table class="'+cls+'"><thead><tr><th>#</th><th>Due Date</th><th class="'+td+'">Interest</th><th class="'+td+'">Paid</th><th class="'+td+'">Principal owed</th><th>Status</th></tr></thead><tbody>'+B.rows.map(function(r){ return _byajSchedRow(r,td); }).join('')+'</tbody></table>';
+  }
   function repScheduleFill(){
     var l=repScheduleLoan(); var host=$('scBody'); if(!host) return;
     if(!l){ host.innerHTML='<p style="color:var(--grey);">Select a borrower to view their EMI schedule.</p>'; return; }
+    var B=(l.interestOnly && typeof byajSchedule==='function') ? byajSchedule(l) : null;
+    if(B){
+      host.innerHTML='<div style="font-weight:600; margin-bottom:8px;">'+esc(l.name)+' &mdash; A/C '+esc(l.acno||'')+' &middot; interest-only</div>'
+        +'<div class="pay-tiles" style="margin-bottom:14px;">'+_byajSchedMeta(l,B).map(function(m){ return repTile(m[0],m[1]); }).join('')+'</div>'
+        +'<div class="table-wrap">'+_byajSchedTable(B,'right','data')+'</div>'
+        +'<div style="margin-top:8px;font-size:12px;color:var(--muted,#667085);"><i>Interest is payable every month until the principal is returned. The next three months are shown.</i></div>';
+      return;
+    }
+    if(l.interestOnly){ host.innerHTML='<p style="color:var(--grey);">This interest-only loan has no interest rate or disbursement date recorded, so a schedule cannot be generated.</p>'; return; }
     var D=repScheduleData(l);
     if(!D.n){ host.innerHTML='<p style="color:var(--grey);">This loan has no tenure set, so a schedule cannot be generated.</p>'; return; }
     var paidCount=D.paidCount;
@@ -602,12 +629,16 @@
   }
   function repScheduleCSV(){
     var l=repScheduleLoan(); if(!l){ toast('Select a borrower first'); return; }
+    var B=(l.interestOnly && typeof byajSchedule==='function') ? byajSchedule(l) : null;
+    if(B){ repCSV('Interest_Schedule_'+(l.acno||l.name||'loan')+'.csv', ['Month','Due Date','Interest','Paid','Principal Owed','Status'], B.rows.map(function(r){ return [r.prin?'':r.k, fmtDate(r.due), r.prin?'':r.amt, r.prin?'':r.paid, r.left, r.prin?('Principal returned '+r.amt):r.st]; })); return; }
     var D=repScheduleData(l); if(!D.n){ toast('No tenure set'); return; }
     var data=D.rows.map(r=>[r.isInt?'·':(r.ext?'ext':r.i),fmtDate(r.due),(r.isInt&&r.intExp>0?r.intExp:r.emi),(r.isInt?r.paid:r.paid),(r.isInt?0:(r.lateFee||0)),(r.isInt?0:(r.intFee||0)),(r.isInt?0:(r.bncFee||0)),(r.isInt?(r.intShort>0?r.intShort:'—'):(r.dueAmt||0)),(r.isInt?'—':((r.projected&&r.projBal!=null)?r.projBal:r.bal)),r.isInt?(r.intShort>0?'Interest part-paid':'Interest paid'):r.st]);
     repCSV('EMI_Schedule_'+(l.acno||l.name||'loan')+'.csv', ['Installment','Due Date','EMI','Paid','Late Fee','Overdue Interest','Cheque Bounce','Due','Balance After (future = projected)','Status'], data);
   }
   function repSchedulePrint(){
     var l=repScheduleLoan(); if(!l){ toast('Select a borrower first'); return; }
+    var B=(l.interestOnly && typeof byajSchedule==='function') ? byajSchedule(l) : null;
+    if(B){ printReport('Interest Schedule', l.name+'  (A/C '+(l.acno||'')+')', _byajSchedMeta(l,B), _byajSchedTable(B,'r','sched-tbl')+'<p style="font-size:11px;margin-top:8px;">Interest is payable every month until the principal is returned. The next three months are shown.</p>', _docFileName(l.name,l.acno,'Interest_Schedule')); return; }
     var D=repScheduleData(l); if(!D.n){ toast('No tenure set'); return; }
     var _chg=function(r){ var parts=[]; if(r.lateFee>0) parts.push('Late fee '+inr(r.lateFee)); if(r.intFee>0) parts.push('Interest '+inr(r.intFee)); if(r.bncFee>0) parts.push('Cheque bounce '+inr(r.bncFee)); var extra=(Number(r.charge)||0)-(Number(r.lateFee)||0)-(Number(r.intFee)||0)-(Number(r.bncFee)||0); if(extra>0.5) parts.push('Other charge '+inr(extra)); return parts.length?parts.join('<br>'):'&mdash;'; };
     var t='<table class="sched-tbl"><thead><tr><th>#</th><th>Due Date</th><th class="r">EMI</th><th class="r">Paid</th><th class="r">Charges (late fee / interest)</th><th class="r">Balance</th><th>Status</th></tr></thead><tbody>'

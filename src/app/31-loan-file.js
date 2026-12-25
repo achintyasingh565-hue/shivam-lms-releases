@@ -259,6 +259,9 @@
     try { logAudit('Loan File Opened', (l.name || '') + ' (' + (l.acno || '') + ')'); } catch (e) {}
   };
 
+  /* the same booklet, read-only, for the Loan file page on the computer */
+  window.loanFileHTML = function (id) { var l = loans.find(function (x) { return String(x.id) === String(id); }); return l ? _html(l) : ''; };
+
   window.printLoanFile = function () {
     var fr = document.getElementById('lfFrame');
     if (!fr) return;

@@ -55,6 +55,8 @@
 <link id="systemPolish" rel="stylesheet" href="src/styles/08-system.css">
 <link id="androidLayout" rel="stylesheet" href="src/styles/09-android.css">
 <link id="phoneScreens" rel="stylesheet" href="src/styles/10-mobile-ui.css">
+<!-- the Navy look: media="screen", so it can never touch a printed page -->
+<link id="navyLook" rel="stylesheet" media="screen" href="src/styles/11-navy.css">
 </head>
 <body class="show-cert">
 <div id="lockScreen" class="lockscreen show">
@@ -103,7 +105,7 @@
         <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.4 2.4 4.6-5"/></svg> Audit Logging Enabled</span>
       </div>
       <div class="auth-meta"><span id="lastLogin"></span></div>
-      <div class="auth-meta auth-verline">Version 2.50.1 &nbsp;·&nbsp; © Shivam Enterprises</div>
+      <div class="auth-meta auth-verline">Version 3.0.0 &nbsp;·&nbsp; © Shivam Enterprises</div>
     </div>
   </div>
 </div>
@@ -137,7 +139,7 @@
     </nav>
     <div class="side-foot">
       Shivam Enterprises
-      <span class="side-ver">Version 2.50.1</span>
+      <span class="side-ver">Version 3.0.0</span>
     </div>
   </aside>
   <div class="nav-backdrop" onclick="document.querySelector('.app').classList.remove('nav-open')"></div>
@@ -551,7 +553,7 @@
           </div>
 
           <div style="border:1px dashed var(--line);border-radius:10px;padding:14px 16px;margin:0 2px 18px;background:var(--field,#f6f8fc);">
-            <label style="display:block;font-size:12px;font-weight:600;letter-spacing:.08em;color:var(--accent,#4F46E5);margin-bottom:8px;">↓ AUTO-FILL FROM A LOAN RECORD</label>
+            <label style="display:block;font-size:12px;font-weight:600;letter-spacing:.08em;color:var(--accent,#4F46E5);margin-bottom:8px;">Auto-fill from a loan record</label>
             <select id="defPick" onchange="defPickBorrower(this.value)" style="width:100%;"><option value="">— Select a borrower —</option></select>
           </div>
 
@@ -616,7 +618,7 @@
           </div>
         </div>
 
-        <div style="margin:2px;font-size:12px;color:var(--grey);">Want to change the standard wording of these notices? Open <b>Administration → Notice Wording</b>.</div>
+        <div style="margin:2px;font-size:12px;color:var(--grey);">Want to change the standard wording of these notices? Open <b>Settings → Notice Wording</b>.</div>
       </section>
 
       <section class="section" id="sec-messages">
@@ -922,6 +924,7 @@
           <button data-r="statement">Customer Statement</button>
           <button data-r="gst">GST Invoices</button>
           <button data-r="docs">Documents Issued</button>
+          <button data-r="check">Loan Book Check</button>
         </div>
         <div id="repBody"></div>
       </section>
@@ -963,7 +966,7 @@
               <button class="btn btn-gold" onclick="document.getElementById('importFile').click()">Choose backup file…</button>
             </div>
           </div>
-          <div style="margin-top:14px;padding:10px 14px;border:1px solid #e7c873;background:#fff7e2;color:#6b5413;border-radius:9px;font-size:12.5px;line-height:1.55;">⚠ <b>Uploaded document scans</b> (Aadhaar, PAN, photographs, signed agreements) are stored on <b>this device only</b> and are <b>never synced to the cloud</b>. They are included in the backup above only if you tick <b>“Also include scanned documents”</b>, or you can save them on their own below. If this computer is wiped without one of those two, the scans are gone.</div>
+          <div style="margin-top:14px;padding:10px 14px;border:1px solid #e7c873;background:#fff7e2;color:#6b5413;border-radius:9px;font-size:12.5px;line-height:1.55;"><b>Scanned papers</b> (Aadhaar, PAN, photographs, signed agreements) are kept on this device and, when this app is signed in to the cloud, in your private cloud storage too, so they open on your other devices. They go into the backup file above only if you tick “Also include scanned documents”, or you can save them on their own below. Keep one such copy on a pen drive.</div>
           <div class="backup-grid" style="margin-top:14px;">
             <div class="bk-card">
               <h4>⤓ Back up documents</h4>

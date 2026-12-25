@@ -298,7 +298,9 @@
     if(_io){
       // Interest-only: EMI = monthly interest (principal × rate); Total Payable = principal
       // (the amount to be returned); no fixed total interest.
-      var _mi=Math.round(p*(r>=0?r:0)/100);
+      /* on the principal still owed — principal already returned lowers the interest */
+      var _pBack=(typeof modalPayments!=='undefined' && Array.isArray(modalPayments)) ? modalPayments.filter(function(x){ return x && x.status==='Cleared' && x.kind==='principal'; }).reduce(function(a,x){ return a+(Number(x.amount)||0); },0) : 0;
+      var _mi=Math.round(Math.max(0, p-_pBack)*(r>=0?r:0)/100);
       $('m_tint').value=0;
       if(!window._tpayManual) $('m_tpay').value=p;
       if(!window._emiManual)  $('m_emi').value=_mi;
@@ -410,6 +412,7 @@
       var dec=(typeof emiDayDecide==='function') ? emiDayDecide(r, ($('m_due')||{}).value||'') : {mode:'oneoff'};
       if(dec.mode==='day' && emiDayApply(r, dec)) return 'day';
       if(dec.mode==='none'){ r.dueManual=false; return 'schedule'; }     // field emptied
+      delete r.dueFor;                       // a new typed date: it stands for the instalment unpaid NOW
       r.dueManual=true; return 'oneoff';
     }
     if(r.dueManual) return 'legacy';
@@ -551,7 +554,13 @@
     if(window._apprDraft){ rec.appraisal=window._apprDraft; }
     // Interest-only loans compute the balance differently (interest payments don't reduce
     // the principal) — recompute the record so the stored outstanding/status are correct.
-    if(rec.interestOnly){ try{ recomputeLoan(rec); }catch(e){} }
+    /* …without letting it touch the Next Due Date: the date just typed is only
+       marked as typed further down, so this recompute put the schedule's date
+       back and the first date typed on a byaj loan was lost. */
+    if(rec.interestOnly){ const _dueKeep=rec.due; try{ recomputeLoan(rec); }catch(e){} rec.due=_dueKeep; }
+    const _oldKey = (editId && typeof custKeyOf==='function') ? custKeyOf(_prevLoan) : '';
+    // changing the terms of a restructured loan breaks its plan — ask first (49-book-check.js)
+    if(editId && typeof bookEditGuard==='function' && !bookEditGuard(_prevLoan, rec)) return;
     /* two-device safety: if this loan was changed on another device since we opened it,
        warn before overwriting instead of silently winning (last-write-wins). */
     if(editId && typeof window.cloudGuardSave==='function'){
@@ -587,7 +596,7 @@
        falling after it, is released back to the schedule by recomputeLoan.
        Say so, rather than let the field quietly change on the next open. */
     if((_dueMode==='oneoff' || _dueMode==='legacy') && !rec.dueManual && rec.due){
-      toast('Next Due Date set to '+fmtDate(rec.due)+' from the schedule \u2014 the date typed had already passed.', 5000);
+      toast('Next Due Date set to '+fmtDate(rec.due)+' from the schedule \u2014 the date typed has passed or that instalment is paid.', 5000);
     }
     // Guard (Fix 2): a due date before the disbursement date is almost always a mistake.
     // Only possible now via a manual override; warn so the user can correct it.
@@ -597,6 +606,8 @@
     var _gstMsg=''; try{ if(typeof gstOnLoanSave==='function') _gstMsg=gstOnLoanSave(rec)||''; }catch(e){ try{ reportError('gstOnLoanSave', String(e&&e.message||e), e&&e.stack); }catch(_){ } }
     // the borrower's personal details go to his other loans too (blanks filled; changes asked first)
     var _csMsg=''; try{ if(typeof csOnSave==='function') _csMsg=csOnSave(rec)||''; }catch(e){}
+    // name or phone corrected: the customer's stored documents follow (they are filed by name + phone)
+    try{ if(editId && _oldKey && typeof kycRekey==='function') kycRekey(_oldKey, custKeyOf(rec)); }catch(e){}
     logAudit(editId?'Loan Modified':'Loan Created', name+' ('+acno+')'); save(); closeLoan(); renderLoans(); var _w=[]; var _tp=Number($('m_tpay')?$('m_tpay').value:0)||0, _emi=Number($('m_emi')?$('m_emi').value:0)||0; if(_tp>0 && _tp<principal) _w.push('total payable is less than the loan amount'); if(_emi<=0) _w.push('EMI is zero'); if(!($('m_disb')&&$('m_disb').value)) _w.push('no disbursement date'); if(_w.length) toast('Saved \u2014 but please check: '+_w.join(', ')+'.'+(_gstMsg?(' '+_gstMsg+'.'):''), 6000); else toast((editId?'Record updated':'Loan record added')+(_gstMsg?(' \u2014 '+_gstMsg):'')+_csMsg, (_gstMsg||_csMsg)?6000:undefined);
     if(_bounceCharge){ try{ if(typeof waBounce==='function' && confirm('A bounce fee of '+inr(_bounceCharge.amount)+' was added to '+name+'\u2019s balance.\n\nSend the cheque-bounce notice on WhatsApp now?')) waBounce(rec, _bounceCharge); }catch(e){} }
   }
@@ -632,7 +643,7 @@
         +'Outstanding on the books:   '+inr(_bal)+'\n\n'
         +'Deleting the record does not collect the money. Continue?')) return;
     }
-    if(confirm('Move loan record for '+ (l?l.name:'this borrower') +' to the Recycle Bin? You can restore it within 30 days from Administration.')){
+    if(confirm('Move loan record for '+ (l?l.name:'this borrower') +' to the Recycle Bin? You can restore it within 30 days from Settings.')){
       snapBefore('Before delete: '+(l?l.acno:''));
       try{ if(l && typeof gstOnLoanDelete==='function') gstOnLoanDelete(l); }catch(e){}
       if(l){ const bin=recyclePurgeOld(); bin.unshift(Object.assign({}, l, {deletedAt:Date.now(), deletedBy:(currentUser&&currentUser.user)||'system'})); recycleSave(bin); }

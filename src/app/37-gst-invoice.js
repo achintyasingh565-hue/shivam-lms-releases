@@ -556,7 +556,7 @@
     var host = $('gstBody'); if (!host) return;
     var c = gstCfg(), D = repGstData(), h = '';
     if (!c.gstin || !c.from) {
-      host.innerHTML = '<p class="muted" style="padding:10px 2px;">Add your GSTIN and the date GST invoices start from in <b>Administration → Firm Details</b>.</p>'; return;
+      host.innerHTML = '<p class="muted" style="padding:10px 2px;">Add your GSTIN and the date GST invoices start from in <b>Settings → Firm Details</b>.</p>'; return;
     }
     if (D.dups.length) h += '<div class="bk-card" style="border-color:#e5484d;color:#7b1d12;margin-bottom:10px;">⚠ The same number was issued twice — usually two devices saving loans at the same moment: <b>'
       + D.dups.map(function (x) { return _e(x.no) + ' (' + x.docs.map(function (d) { return _e(d.acno || d.name); }).join(', ') + ')'; }).join('; ')

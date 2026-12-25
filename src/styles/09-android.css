@@ -48,6 +48,12 @@
   html.is-android .table-wrap, html.is-android .tbl-wrap{ overflow-x:auto; -webkit-overflow-scrolling:touch; }
 
 
+  /* a panel's buttons drop under its title instead of pushing the page wider than the phone */
+  html.is-android .panel-head{ flex-wrap:wrap; row-gap:10px; }
+  html.is-android .panel-head .t{ flex:1 1 100%; min-width:0; }
+  html.is-android .panel-head .actions{ margin-left:0; flex-wrap:wrap; max-width:100%; }
+  html.is-android .panel-head .actions select{ max-width:100%; min-width:0; }
+
   /* update offer */
   #seApkUpd{
     position:fixed; left:10px; right:10px; bottom:72px; z-index:95; display:flex; align-items:center; gap:8px;

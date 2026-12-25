@@ -133,9 +133,9 @@
       var me = (typeof editId !== 'undefined') ? editId : null;
       var probe = { name: (_el('m_name') || {}).value || '', phone: (_el('m_phone') || {}).value || '' }, k = _key(probe);
       var list = (loans || []).filter(function (o) { return o && o.id !== me && !o._test && (o.secured || o.id === cur); });
-      list.sort(function (a, b) { return ((_key(b) === k) - (_key(a) === k)) || String(a.name || '').localeCompare(String(b.name || '')); });
+      list.sort(function (a, b) { return ((_key(b) === k) - (_key(a) === k)) || byName(a, b); });
       sel.innerHTML = '<option value="">— Its own papers —</option>' + list.map(function (o) {
-        return '<option value="' + _e(o.id) + '"' + (o.id === cur ? ' selected' : '') + '>' + _e(o.name || '') + ' · ' + _e(o.acno || '') + (_running(o) ? '' : ' (closed)') + '</option>';
+        return '<option value="' + _e(o.id) + '"' + (o.id === cur ? ' selected' : '') + '>' + _e(plainName(o.name)) + ' · ' + _e(o.acno || '') + (_running(o) ? '' : ' (closed)') + '</option>';
       }).join('');
     };
     window.secSamePick = function () {

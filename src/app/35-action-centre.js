@@ -65,7 +65,8 @@
 
     overdue.sort(function(a,b){ return b.amt-a.amt; });
     soon.sort(function(a,b){ return String(a.sub).localeCompare(String(b.sub)); });
-    return { overdue:overdue, soon:soon, cheques:cheques, toCharge:toCharge };
+    var promised=[]; try{ if(typeof promiseList==='function') promised=promiseList(); }catch(e){}
+    return { overdue:overdue, soon:soon, cheques:cheques, toCharge:toCharge, promised:promised };
   }
 
   /* ---------- actions ---------- */
@@ -106,10 +107,13 @@
       var act = (kind==='cheques') ? 'acOpenCheques()'
               : (kind==='toCharge') ? ('acOpenCharges(\''+r.id+'\')')
               : ('acOpenBorrower(\''+r.id+'\')');
-      return '<button type="button" class="ac-row" onclick="'+act+'">'
+      var pr='', pm=null;
+      if(kind==='overdue'||kind==='promised'){ try{ var _l=loans.find(function(x){ return x.id===r.id; }); pm=(typeof promiseOf==='function')?promiseOf(_l):null; }catch(e){}
+        if(typeof promiseOpen==='function') pr='<button type="button" class="ac-pr'+(pm?(' '+pm.st):'')+'" title="Note the date the customer promised to pay" onclick="promiseOpen(\''+r.id+'\')">'+(pm&&kind==='overdue'?_esc(pm.text):(pm?'Change':'Promise'))+'</button>'; }
+      return (pr?'<div class="ac-wrap">':'')+'<button type="button" class="ac-row" onclick="'+act+'">'
         +'<span class="ac-rn">'+_esc(r.name)+'<span class="ac-rs">'+_esc(r.acno)+(r.sub?(' · '+_esc(r.sub)):'')+'</span></span>'
         +(r.amt>0?('<span class="ac-ra">'+_rs(r.amt)+'</span>'):'')
-        +'<span class="ac-go">→</span></button>';
+        +'<span class="ac-go">→</span></button>'+(pr?(pr+'</div>'):'');
     }).join('') + (list.length>12?('<div class="ac-none">…and '+(list.length-12)+' more</div>'):'');
   }
 
@@ -119,7 +123,7 @@
     if(main && main.style.display==='none'){ var ex0=_$('actionCentre'); if(ex0) ex0.remove(); return; }
 
     var b=_buckets();
-    var total=b.overdue.length+b.soon.length+b.cheques.length+b.toCharge.length;
+    var total=b.overdue.length+b.soon.length+b.cheques.length+b.toCharge.length+b.promised.length;
 
     var el=_$('actionCentre');
     if(!el){
@@ -147,6 +151,7 @@
       + tile('soon','Due this week',b.soon,'warn')
       + tile('cheques','Pending cheques',b.cheques,'info')
       + tile('toCharge','Charges to apply',b.toCharge,'gold')
+      + (b.promised.length?tile('promised', b.promised.some(function(x){ return x.p.st==='missed'; })?'Promised · some missed':'Promised to pay', b.promised, b.promised.some(function(x){ return x.p.st==='missed'; })?'bad':'info'):'')
       +'</div>'
       + (OPEN?('<div class="ac-list">'+_rows(b[OPEN],OPEN)+'</div>'):'');
   }

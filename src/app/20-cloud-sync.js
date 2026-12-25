@@ -241,7 +241,7 @@
         try { await saveSession(await authRefresh()); } catch (e) { if (!e.network) dropSession(); throw e.network ? e : new Error('session expired'); }
       }
       var headers = Object.assign({ 'apikey': C.key, 'Authorization': 'Bearer ' + (session && session.access_token) }, opts.headers || {});
-      var r = await fetch(REST + path, Object.assign({}, opts, { headers: headers }));
+      var r = await fetch((opts.root ? C.url.replace(/\/+$/, '') : REST) + path, Object.assign({}, opts, { headers: headers }));
       if (r.status === 401 && !_retried && session) {
         try { await saveSession(await authRefresh()); return api(path, opts, true); } catch (e) { if (!e.network) dropSession(); throw e; }
       }
@@ -533,7 +533,7 @@
       try { setStatus('conflict'); } catch (_) {}
       try {
         if (typeof toast === 'function') {
-          toast('\u26a0 ' + a.length + ' record(s) were edited on another device too \u2014 your copy is kept; review in Administration');
+          toast('\u26a0 ' + a.length + ' record(s) were edited on another device too \u2014 your copy is kept; review in Settings');
         }
       } catch (_) {}
       try { if (typeof logAudit === 'function') logAudit('Sync Conflict', (list || []).map(function (c) { return c.id; }).join(', ')); } catch (_) {}
@@ -876,6 +876,10 @@
       try { delete lastHash[id]; } catch (_) {}   // force the restore to upload
     };
     window.cloudSignOut = function () { clearSession(); if (pollTimer) clearInterval(pollTimer); setStatus('signed out'); showSignIn(); };
+    /* the signed-in request, for the KYC document store (51-kyc-cloud.js):
+       path is from the project root (/rest/v1/… or /storage/v1/…); null when signed out */
+    window.cloudRequest = async function (path, opts) { if (!session) return null; return api(path, Object.assign({ root: true }, opts || {})); };
+    window.cloudDeviceId = function () { return deviceId; };
     window.cloudPullNow = function () { try { poll(); } catch (e) {} };
     // ---- generic shared settings (app_settings table) — used by the user-list sync
     window.cloudGetSetting = async function (key) {

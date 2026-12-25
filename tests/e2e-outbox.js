@@ -20,8 +20,9 @@ const path = require('path');
     o.delAdd('A'); o.delAdd('B'); o.delAdd('A');   // dup A ignored
     o.editAdd('E1'); o.editAdd('E1');              // dup ignored
     o.delRemove('B');                               // remove one
-    return { del: o.delLoad(), edit: o.editLoad(),
-             lsDel: JSON.parse(localStorage.getItem('shivam_cloud_pending_del_v1') || '[]') };
+    const ids = (a) => a.map((e) => (e && typeof e === 'object') ? e.id : e);   // entries are {id, data} since the Recycle Bin fix
+    return { del: ids(o.delLoad()), edit: o.editLoad(),
+             lsDel: ids(JSON.parse(localStorage.getItem('shivam_cloud_pending_del_v1') || '[]')) };
   });
 
   // reload — queue must persist
@@ -29,7 +30,7 @@ const path = require('path');
   await p.waitForTimeout(400);
   const step2 = await p.evaluate(() => {
     const o = window.__cloudOutbox;
-    const del = o.delLoad(), edit = o.editLoad();
+    const del = o.delLoad().map((e) => (e && typeof e === 'object') ? e.id : e), edit = o.editLoad();
     o.delRemove('A'); o.editRemove('E1');          // drain
     return { delAfterReload: del, editAfterReload: edit, delDrained: o.delLoad(), editDrained: o.editLoad() };
   });

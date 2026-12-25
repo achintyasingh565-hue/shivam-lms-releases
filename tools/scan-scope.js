@@ -21,7 +21,7 @@ const cfg = path.join(root, 'tools', '.scope-eslint.js');
 let out = '';
 try {
   out = execFileSync('npx', ['eslint', '--no-config-lookup', '-c', cfg, '-f', 'json', bundle],
-    { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
 } catch (e) { out = (e.stdout || '').toString(); }
 
 let reports = [];

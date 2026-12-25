@@ -1,6 +1,6 @@
   /* ---------- Loan Documents (mortgage) ---------- */
   function refreshHPDropdown(){
-    const opts='<option value="">— Select a borrower —</option>'+loans.map(l=>`<option value="${l.id}">${esc(l.name)} (${esc(l.acno)})</option>`).join('');
+    const opts='<option value="">— Select a borrower —</option>'+loans.slice().sort(byName).map(l=>`<option value="${l.id}">${esc(plainName(l.name))} (${esc(l.acno)})</option>`).join('');
     const sel=$('fileLoad'); if(sel){ const cur=sel.value; sel.innerHTML=opts; sel.value=cur; }
   }
   function hpVal(id){ const e=$(id); return e?e.value.trim():''; }
@@ -85,7 +85,7 @@
     const box=$('pf_photo'); if(!box || !l) return;
     const ck=custKeyOf(l);
     if(typeof vaultList!=='function'){ return; }
-    vaultList(ck).then(docs=>{
+    (typeof vaultListFull==='function'?vaultListFull:vaultList)(ck).then(docs=>{
       const imgs=(docs||[]).filter(x=>(x.type||'').indexOf('image')===0);
       const pick=imgs.filter(x=>x.category==='Photograph').sort((a,b)=>b.addedAt-a.addedAt)[0] || imgs.sort((a,b)=>b.addedAt-a.addedAt)[0];
       if(pick && pick.blob){
@@ -166,7 +166,7 @@
         const durl=await _renderPagePng(el); if(!durl) continue;
         const png=await out.embedPng(durl); const pg=out.addPage([A4W,A4H]); _drawFit(pg,png,A4W,A4H);
       }
-      let docs=[]; try{ docs=await vaultList(custKeyOf(l)); }catch(e){}
+      let docs=[]; try{ docs=await (typeof vaultListFull==='function'?vaultListFull:vaultList)(custKeyOf(l)); }catch(e){}
       let attached=0;
       for(const d of docs){ if(!d.blob) continue; const t=(d.type||'').toLowerCase();
         try{ const buf=await d.blob.arrayBuffer();

@@ -49,7 +49,7 @@
   function go(sec){
     recomputeAll();
     var _cvWanted='customers'; if(sec==='loans'){ sec='cust'; _cvWanted='loans'; }
-    if(sec==='backup' && currentUser && currentUser.role!=='admin'){ toast('Only an administrator can open Administration'); sec='dash'; }
+    if(sec==='backup' && currentUser && currentUser.role!=='admin'){ toast('Only an administrator can open Settings'); sec='dash'; }
     document.querySelectorAll('.section').forEach(s=>{ s.classList.remove('active'); s.style.display='none'; });
     var _sec=$('sec-'+sec); _sec.style.display=''; _sec.classList.add('active');
     void _sec.offsetHeight; /* force reflow so the previous page can't ghost over the new one */
